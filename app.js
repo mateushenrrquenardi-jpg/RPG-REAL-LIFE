@@ -600,7 +600,10 @@ async function loadQuests() {
     } catch (_) { /* silencioso */ }
   }
 
-  const daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida")), active = quests.filter((q) => q.tipo !== "diaria" && q.status === "ativa");
+  const daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida"));
+  const active = quests
+    .filter((q) => q.tipo !== "diaria" && q.status === "ativa")
+    .sort((a, b) => Number(b.goal_type === "medidor_diario") - Number(a.goal_type === "medidor_diario"));
   loadedQuests = quests;
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   const dailySummary = $("#daily-summary");

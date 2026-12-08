@@ -35,7 +35,7 @@ const db = (() => {
     try { localStorage.removeItem(key); } catch (_) { /* armazenamento opcional */ }
   }
 
-  function questRpcPayload(id, nome, tipo, atributo, weeklyTarget, goal, description = "") {
+  function questRpcPayload(id, nome, tipo, atributo, weeklyTarget, goal, description = "", linkedDailyQuestId = null) {
     return {
       p_quest_id: id,
       p_nome: nome,
@@ -49,6 +49,7 @@ const db = (() => {
       p_goal_current: goal?.current != null ? Number(goal.current) : 0,
       p_goal_period_month: goal?.periodMonth || null,
       p_descricao: description.trim() || null,
+      p_linked_daily_quest_id: tipo === "principal" && linkedDailyQuestId ? linkedDailyQuestId : null,
     };
   }
 
@@ -148,14 +149,14 @@ const db = (() => {
     return data;
   }
 
-  async function addQuest(nome, tipo, atributo, weeklyTarget = 7, goal = null, description = "") {
-    const { data, error } = await client.rpc("save_quest", questRpcPayload(null, nome, tipo, atributo, weeklyTarget, goal, description));
+  async function addQuest(nome, tipo, atributo, weeklyTarget = 7, goal = null, description = "", linkedDailyQuestId = null) {
+    const { data, error } = await client.rpc("save_quest", questRpcPayload(null, nome, tipo, atributo, weeklyTarget, goal, description, linkedDailyQuestId));
     throwOnError(error);
     return { success: true, id: data.id };
   }
 
-  async function updateQuest(id, { nome, tipo, atributo, weeklyTarget = 7, goal = null, description = "" }) {
-    const { data, error } = await client.rpc("save_quest", questRpcPayload(id, nome, tipo, atributo, weeklyTarget, goal, description));
+  async function updateQuest(id, { nome, tipo, atributo, weeklyTarget = 7, goal = null, description = "", linkedDailyQuestId = null }) {
+    const { data, error } = await client.rpc("save_quest", questRpcPayload(id, nome, tipo, atributo, weeklyTarget, goal, description, linkedDailyQuestId));
     throwOnError(error);
     return { success: true, quest: data };
   }

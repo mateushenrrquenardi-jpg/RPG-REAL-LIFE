@@ -1437,7 +1437,7 @@ function bindSystemDock() {
   };
 
   homeButton.onclick = () => {
-    showTab("quests");
+    showTab("daily-quests");
     dock.classList.remove("is-hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -1582,7 +1582,7 @@ function bind() {
       openProfilePanel();
     }
   };
-  $("#btn-close-profile").onclick = () => showTab("quests");
+  $("#btn-close-profile").onclick = () => showTab("daily-quests");
   $("#q-tipo").onchange = () => {
     syncWeeklyField();
     syncGoalFields();

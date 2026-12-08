@@ -1053,11 +1053,23 @@ textarea {
 
 .routine-track,
 .goal-track {
+  position: relative;
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.38);
   border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.goal-threshold-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.72);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .routine-fill {
@@ -1095,6 +1107,34 @@ textarea {
 }
 
 .goal-complete .goal-fill {
+  background: linear-gradient(90deg, var(--cyan), var(--green));
+  box-shadow: 0 0 10px rgba(141, 240, 143, 0.45);
+}
+
+.goal-card--daily-meter {
+  border-color: rgba(255, 196, 87, 0.42);
+  background: rgba(255, 196, 87, 0.05);
+}
+
+.goal-card--daily-meter .goal-rank {
+  color: var(--amber);
+}
+
+.goal-card--daily-meter .goal-fill {
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+}
+
+.goal-card--daily-meter.goal-complete {
+  border-color: rgba(141, 240, 143, 0.65);
+  background: rgba(141, 240, 143, 0.065);
+}
+
+.goal-card--daily-meter.goal-complete .goal-rank {
+  color: var(--green);
+}
+
+.goal-card--daily-meter.goal-complete .goal-fill {
   background: linear-gradient(90deg, var(--cyan), var(--green));
   box-shadow: 0 0 10px rgba(141, 240, 143, 0.45);
 }

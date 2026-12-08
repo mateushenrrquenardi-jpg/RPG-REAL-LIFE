@@ -404,7 +404,14 @@ function formatReais(value) {
 }
 
 function goalUnitFor(quest) {
-  return quest.goal_unit || (quest.goal_type === "livro" ? "paginas" : quest.goal_type === "compra" ? "reais" : quest.goal_type === "treino" ? "treinos" : quest.goal_type === "protocolo" ? "dias" : "aulas");
+  return quest.goal_unit || (quest.goal_type === "livro" ? "paginas" : quest.goal_type === "compra" ? "reais" : quest.goal_type === "treino" ? "treinos" : quest.goal_type === "protocolo" ? "dias" : quest.goal_type === "medidor_diario" ? "litros" : "aulas");
+}
+
+function goalUnitSuffix(unit) {
+  if (unit === "litros") return "L";
+  if (unit === "ml") return "ml";
+  if (unit === "unidades") return "un";
+  return "";
 }
 
 function currentMonthInputValue() {
@@ -424,7 +431,9 @@ function goalHtml(quest) {
   const total = Number(quest.goal_total);
   const current = Number(quest.goal_current || 0);
   const pct = progressPercent(current, total);
-  const isComplete = current >= total;
+  const isDailyMeter = quest.goal_type === "medidor_diario";
+  const triggerPct = isDailyMeter ? Math.max(1, Math.min(100, Number(quest.goal_trigger_pct || 80))) : 100;
+  const isComplete = isDailyMeter ? pct >= triggerPct : current >= total;
   const unit = goalUnitFor(quest);
   const targetName = escapeHtml(quest.goal_target_name || quest.nome);
   const periodMonth = quest.goal_type === "treino" ? formatGoalMonth(quest.goal_period_month) : "";
@@ -443,10 +452,18 @@ function goalHtml(quest) {
     progressText = `${current}/${total} HORAS · ${pct}%`;
   } else if (unit === "dias") {
     progressText = `${current}/${total} DIAS · ${pct}%`;
+  } else if (unit === "litros" || unit === "ml" || unit === "unidades") {
+    const suffix = goalUnitSuffix(unit);
+    progressText = `${current}/${total} ${suffix} · ${pct}% (meta ${triggerPct}%)`;
   } else {
     progressText = `${current}/${total} · ${pct}%`;
   }
-  return `<div class="goal-card ${isComplete ? "goal-complete" : ""}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta"><div class="goal-fill" style="width:${pct}%"></div></div></div>`;
+  const cardClass = `goal-card${isDailyMeter ? " goal-card--daily-meter" : ""}${isComplete ? " goal-complete" : ""}`;
+  const thresholdMark = isDailyMeter && triggerPct < 100
+    ? `<span class="goal-threshold-mark" style="left:${triggerPct}%" title="Meta diária: ${triggerPct}%"></span>`
+    : "";
+  const dailyMetaLabel = isDailyMeter ? ` · ZERA TODO DIA` : "";
+  return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>`;
 }
 
 function routineHtml(quest) {
@@ -555,9 +572,17 @@ async function cancelQuestFromDetails() {
   }
 }
 
+function currentManausDayKey() {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Manaus" }).format(new Date());
+  } catch (_) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 async function loadQuests() {
-  // Reset automático das diárias quando o dia virar
-  const todayKey = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  // Reset automático das diárias e medidores diários quando o dia virar (America/Manaus)
+  const todayKey = currentManausDayKey();
   const lastSeenDay = safeLocalGet("rpg_last_seen_day");
   if (lastSeenDay !== todayKey) {
     try {
@@ -566,7 +591,16 @@ async function loadQuests() {
     safeLocalSet("rpg_last_seen_day", todayKey);
   }
 
-  const quests = await db.getQuests(), daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida")), active = quests.filter((q) => q.tipo !== "diaria" && q.status === "ativa");
+  let quests = await db.getQuests();
+  const hasStaleMeter = quests.some((q) => q.goal_type === "medidor_diario" && q.status === "ativa" && q.goal_last_reset_on && q.goal_last_reset_on < todayKey);
+  if (hasStaleMeter) {
+    try {
+      await db.resetDailies();
+      quests = await db.getQuests();
+    } catch (_) { /* silencioso */ }
+  }
+
+  const daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida")), active = quests.filter((q) => q.tipo !== "diaria" && q.status === "ativa");
   loadedQuests = quests;
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   const dailySummary = $("#daily-summary");
@@ -608,6 +642,7 @@ function syncGoalFields() {
   const treinoFields = $("#q-goal-treino-fields");
   const compraFields = $("#q-goal-compra-fields");
   const protocoloFields = $("#q-goal-protocolo-fields");
+  const medidorFields = $("#q-goal-medidor-fields");
 
   livroFields.hidden = goalType !== "livro";
   livroFields.style.display = goalType === "livro" ? "grid" : "none";
@@ -624,6 +659,11 @@ function syncGoalFields() {
 
   protocoloFields.hidden = goalType !== "protocolo";
   protocoloFields.style.display = goalType === "protocolo" ? "grid" : "none";
+
+  if (medidorFields) {
+    medidorFields.hidden = goalType !== "medidor_diario";
+    medidorFields.style.display = goalType === "medidor_diario" ? "grid" : "none";
+  }
 
   if (goalType === "curso") {
     const unit = $("#q-goal-curso-unit").value;
@@ -671,6 +711,7 @@ function syncEditGoalFields() {
   const treinoFields = $("#edit-q-goal-treino-fields");
   const compraFields = $("#edit-q-goal-compra-fields");
   const protocoloFields = $("#edit-q-goal-protocolo-fields");
+  const medidorFields = $("#edit-q-goal-medidor-fields");
 
   livroFields.hidden = goalType !== "livro";
   livroFields.style.display = goalType === "livro" ? "grid" : "none";
@@ -687,6 +728,11 @@ function syncEditGoalFields() {
 
   protocoloFields.hidden = goalType !== "protocolo";
   protocoloFields.style.display = goalType === "protocolo" ? "grid" : "none";
+
+  if (medidorFields) {
+    medidorFields.hidden = goalType !== "medidor_diario";
+    medidorFields.style.display = goalType === "medidor_diario" ? "grid" : "none";
+  }
 
   if (goalType === "curso") {
     const unit = $("#edit-q-goal-curso-unit").value;
@@ -796,6 +842,27 @@ function getGoalFromForm(prefix) {
     return { type: "protocolo", targetName, unit: "dias", total, current };
   }
 
+  if (goalType === "medidor_diario") {
+    const targetName = $(`#${prefix}-goal-medidor-nome`).value.trim();
+    const unit = $(`#${prefix}-goal-medidor-unit`).value || "litros";
+    const totalVal = $(`#${prefix}-goal-medidor-total`).value;
+    const total = Number(totalVal);
+    const currentVal = $(`#${prefix}-goal-medidor-current`).value;
+    const current = currentVal !== "" ? Number(currentVal) : 0;
+    const triggerVal = $(`#${prefix}-goal-medidor-trigger`).value;
+    const triggerPct = triggerVal !== "" ? Number(triggerVal) : 80;
+
+    if (!targetName) throw new Error("Informe o nome do medidor diário.");
+    if (!totalVal || isNaN(total) || total <= 0) throw new Error("Informe uma meta diária maior que 0.");
+    if (isNaN(current) || current < 0) throw new Error("O valor já registrado hoje não pode ser negativo.");
+    if (current > total) throw new Error("O valor registrado não pode ser maior que a meta diária.");
+    if (!Number.isInteger(triggerPct) || triggerPct < 1 || triggerPct > 100) {
+      throw new Error("O percentual mínimo para bater a meta deve ser um inteiro entre 1 e 100.");
+    }
+
+    return { type: "medidor_diario", targetName, unit, total, current, triggerPct };
+  }
+
   return null;
 }
 
@@ -815,6 +882,11 @@ function openEditModal(id) {
   $("#edit-q-goal-treino-mes").value = currentMonthInputValue();
   $("#edit-q-goal-treino-total").value = "";
   $("#edit-q-goal-treino-current").value = "0";
+  $("#edit-q-goal-medidor-nome").value = "";
+  $("#edit-q-goal-medidor-unit").value = "litros";
+  $("#edit-q-goal-medidor-total").value = "";
+  $("#edit-q-goal-medidor-current").value = "0";
+  $("#edit-q-goal-medidor-trigger").value = "80";
   if (goalType === "livro") {
     $("#edit-q-goal-livro-nome").value = quest.goal_target_name || quest.nome || "";
     $("#edit-q-goal-livro-total").value = quest.goal_total || "";
@@ -889,6 +961,25 @@ function openEditModal(id) {
     $("#edit-q-goal-compra-nome").value = "";
     $("#edit-q-goal-compra-total").value = "";
     $("#edit-q-goal-compra-current").value = "0";
+  } else if (goalType === "medidor_diario") {
+    $("#edit-q-goal-medidor-nome").value = quest.goal_target_name || quest.nome || "";
+    $("#edit-q-goal-medidor-unit").value = quest.goal_unit || "litros";
+    $("#edit-q-goal-medidor-total").value = quest.goal_total || "";
+    $("#edit-q-goal-medidor-current").value = quest.goal_current != null ? quest.goal_current : 0;
+    $("#edit-q-goal-medidor-trigger").value = quest.goal_trigger_pct != null ? quest.goal_trigger_pct : 80;
+    $("#edit-q-goal-livro-nome").value = "";
+    $("#edit-q-goal-livro-total").value = "";
+    $("#edit-q-goal-livro-current").value = "0";
+    $("#edit-q-goal-curso-nome").value = "";
+    $("#edit-q-goal-curso-unit").value = "aulas";
+    $("#edit-q-goal-curso-total").value = "";
+    $("#edit-q-goal-curso-current").value = "0";
+    $("#edit-q-goal-compra-nome").value = "";
+    $("#edit-q-goal-compra-total").value = "";
+    $("#edit-q-goal-compra-current").value = "0";
+    $("#edit-q-goal-protocolo-nome").value = "";
+    $("#edit-q-goal-protocolo-total").value = "";
+    $("#edit-q-goal-protocolo-current").value = "0";
   } else {
     $("#edit-q-goal-livro-nome").value = "";
     $("#edit-q-goal-livro-total").value = "";
@@ -1049,6 +1140,20 @@ function openProgressModal(id) {
     input.step = "1";
     input.value = "";
     input.placeholder = remaining > 0 ? "Ex: 1" : "0";
+  } else if (quest.goal_type === "medidor_diario") {
+    const suffix = goalUnitSuffix(unit);
+    const triggerPct = Math.max(1, Math.min(100, Number(quest.goal_trigger_pct || 80)));
+    const triggerTarget = Number(((total * triggerPct) / 100).toFixed(2));
+    const remaining = Math.max(0, Number((total - current).toFixed(2)));
+    label.textContent = `Quanto você registrou agora? (${suffix}) — será somado ao total de hoje`;
+    hint.textContent = remaining > 0
+      ? `Meta diária dispara em ${triggerPct}% (${triggerTarget} ${suffix}). Máximo hoje: +${remaining} ${suffix}.`
+      : "100% da meta diária já atingida hoje!";
+    input.min = "0";
+    input.max = String(remaining);
+    input.step = "any";
+    input.value = "";
+    input.placeholder = unit === "ml" ? "Ex: 250" : "Ex: 0.5";
   }
 
   updateProgressPreview();
@@ -1075,7 +1180,9 @@ function updateProgressPreview() {
 
   newCurrent = Math.max(0, Math.min(total, newCurrent));
   const pct = progressPercent(newCurrent, total);
-  const isComplete = newCurrent >= total;
+  const isDailyMeter = quest.goal_type === "medidor_diario";
+  const triggerPct = isDailyMeter ? Math.max(1, Math.min(100, Number(quest.goal_trigger_pct || 80))) : 100;
+  const isComplete = isDailyMeter ? pct >= triggerPct : newCurrent >= total;
   let text;
   if (unit === "porcentagem") {
     text = `${newCurrent}/${total}%`;
@@ -1089,18 +1196,24 @@ function updateProgressPreview() {
     text = `${newCurrent}/${total} TREINOS · ${pct}%`;
   } else if (unit === "horas") {
     text = `${newCurrent}/${total} HORAS · ${pct}%`;
+  } else if (unit === "litros" || unit === "ml" || unit === "unidades") {
+    const suffix = goalUnitSuffix(unit);
+    text = `${newCurrent}/${total} ${suffix} · ${pct}% (meta ${triggerPct}%)`;
   } else {
     text = `${newCurrent}/${total} · ${pct}%`;
   }
 
   const preview = $("#prog-preview-card");
+  const thresholdMark = isDailyMeter && triggerPct < 100
+    ? `<span class="goal-threshold-mark" style="left:${triggerPct}%"></span>`
+    : "";
   preview.innerHTML = `
-    <div class="goal-card ${isComplete ? "goal-complete" : ""}">
+    <div class="goal-card${isDailyMeter ? " goal-card--daily-meter" : ""}${isComplete ? " goal-complete" : ""}">
       <div class="goal-top">
         <span class="goal-rank">Prévia: ${escapeHtml(quest.goal_target_name || quest.nome)}</span>
         <span>${escapeHtml(text)}</span>
       </div>
-      <div class="goal-track" aria-label="Progresso da meta"><div class="goal-fill" style="width:${pct}%"></div></div>
+      <div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div>
     </div>
   `;
 }
@@ -1299,6 +1412,11 @@ async function addQuest(event) {
     $("#q-goal-compra-nome").value = "";
     $("#q-goal-compra-total").value = "";
     $("#q-goal-compra-current").value = "0";
+    if ($("#q-goal-medidor-nome")) $("#q-goal-medidor-nome").value = "";
+    if ($("#q-goal-medidor-unit")) $("#q-goal-medidor-unit").value = "litros";
+    if ($("#q-goal-medidor-total")) $("#q-goal-medidor-total").value = "";
+    if ($("#q-goal-medidor-current")) $("#q-goal-medidor-current").value = "0";
+    if ($("#q-goal-medidor-trigger")) $("#q-goal-medidor-trigger").value = "80";
     syncWeeklyField();
     syncGoalFields();
     await loadQuests();

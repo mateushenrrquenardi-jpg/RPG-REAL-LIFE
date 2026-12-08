@@ -817,6 +817,12 @@ h1 {
   text-transform: uppercase;
 }
 
+.field small {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 input,
 select,
 textarea {
@@ -1221,6 +1227,7 @@ textarea {
   border: 0;
   padding: 0;
   background: transparent;
+  color: var(--text);
   width: min(560px, 92vw);
   border-radius: 8px;
 }

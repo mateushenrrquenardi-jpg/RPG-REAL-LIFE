@@ -1444,6 +1444,7 @@ function bindSystemDock() {
 
   lifeDesignButton.onclick = () => {
     showTab("life-design");
+    loadLifeDesign();
     dock.classList.remove("is-hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

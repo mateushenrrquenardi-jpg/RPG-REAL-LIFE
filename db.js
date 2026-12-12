@@ -12,11 +12,39 @@ const db = (() => {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
 
-  function requireUser() {
-    return client.auth.getUser().then(({ data, error }) => {
-      if (error || !data.user) throw new Error("Faca login para acessar seu RPG.");
-      return data.user;
-    });
+  const MAX_METADATA_AVATAR_LEN = 512;
+  let avatarMetadataCleanupPromise = null;
+
+  function isOversizedAvatarMetadata(value) {
+    return typeof value === "string" && (value.startsWith("data:") || value.length > MAX_METADATA_AVATAR_LEN);
+  }
+
+  async function migrateOversizedAvatarMetadata(user) {
+    const metaAvatar = user?.user_metadata?.custom_avatar;
+    if (!isOversizedAvatarMetadata(metaAvatar)) return;
+    if (!avatarMetadataCleanupPromise) {
+      avatarMetadataCleanupPromise = (async () => {
+        if (!safeStorageGet(`rpg_avatar_${user.id}`)) {
+          safeStorageSet(`rpg_avatar_${user.id}`, metaAvatar);
+        }
+        const { error } = await client.auth.updateUser({ data: { custom_avatar: null } });
+        if (!error) {
+          await client.auth.refreshSession();
+        }
+      })().finally(() => {
+        avatarMetadataCleanupPromise = null;
+      });
+    }
+    await avatarMetadataCleanupPromise;
+  }
+
+  async function requireUser() {
+    const { data, error } = await client.auth.getUser();
+    if (error || !data.user) throw new Error("Faca login para acessar seu RPG.");
+    if (isOversizedAvatarMetadata(data.user.user_metadata?.custom_avatar)) {
+      await migrateOversizedAvatarMetadata(data.user);
+    }
+    return data.user;
   }
 
   function throwOnError(error) {
@@ -249,9 +277,11 @@ const db = (() => {
 
   async function getAvatar() {
     const user = await requireUser();
+    const localAvatar = safeStorageGet(`rpg_avatar_${user.id}`);
+    if (localAvatar) return localAvatar;
     const metaAvatar = user.user_metadata?.custom_avatar;
     if (metaAvatar) return metaAvatar;
-    return safeStorageGet(`rpg_avatar_${user.id}`) || null;
+    return null;
   }
 
   async function setAvatar(avatarUrlOrBase64) {
@@ -261,10 +291,18 @@ const db = (() => {
     } else {
       safeStorageRemove(`rpg_avatar_${user.id}`);
     }
-    const { error } = await client.auth.updateUser({
-      data: { custom_avatar: avatarUrlOrBase64 || null },
-    });
-    throwOnError(error);
+    // Imagens base64 (data:) inflam o JWT de sessao e causam 400 Bad Request no gateway do Supabase.
+    // Mantemos base64 apenas no localStorage e salvamos no user_metadata somente URLs curtas.
+    const metadataAvatar =
+      avatarUrlOrBase64 && !isOversizedAvatarMetadata(avatarUrlOrBase64)
+        ? avatarUrlOrBase64
+        : null;
+    if (metadataAvatar !== (user.user_metadata?.custom_avatar || null)) {
+      const { error } = await client.auth.updateUser({
+        data: { custom_avatar: metadataAvatar },
+      });
+      throwOnError(error);
+    }
     return avatarUrlOrBase64;
   }
 

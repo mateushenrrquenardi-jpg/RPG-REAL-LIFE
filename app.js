@@ -130,14 +130,14 @@ function formatCleanDate(value) {
 function renderProfilePanel(hero, overview, history, goldHistory, cleanDate, cleanDateLogs) {
   const summary = $("#profile-summary");
   const cleanDays = calcCleanDays(cleanDate);
-  if (summary) summary.innerHTML = `<div class="profile-identity"><span class="system-label">// REGISTRO DE JORNADA</span><h1>NV. ${hero.nivel} · ${escapeHtml(titleFor(hero.nivel))}</h1><p>Seu estado atual, conquistas acumuladas e histórico de evolução.</p></div><div class="profile-metrics">${profileMetric("GOLD ATUAL", `${formatGold(hero.gold)} GOLD`, "Saldo disponível")}${profileMetric("GOLD RECEBIDO", `${formatGold(overview.gold_earned)} GOLD`, "Registrado no extrato")}${profileMetric("DIAS LIMPO", cleanDays == null ? "—" : cleanDays, cleanDays == null ? "Sem marco registrado" : `Desde ${formatCleanDate(cleanDate)}`)}${profileMetric("ATIVIDADES", overview.completed_activity_count, "Conclusões registradas")}${profileMetric("QUESTS FINALIZADAS", overview.completed_quest_count, "Metas encerradas")}${profileMetric("LIVROS LIDOS", overview.books_read, "Metas de leitura concluídas")}${profileMetric("CURSOS CONCLUÍDOS", overview.courses_completed, "Metas de curso concluídas")}${profileMetric("TREINOS CONCLUÍDOS", overview.workout_goals_completed || 0, "Metas mensais concluídas")}${profileMetric("COMPRAS PLANEJADAS", overview.purchase_goals_completed, "Metas de compra concluídas")}${profileMetric("PROTOCOLOS CONCLUÍDOS", overview.protocol_goals_completed || 0, "Desafios de dias concluídos")}</div><div class="profile-attributes"><h3>Atributos atuais</h3><div class="profile-attributes-grid">${profileMetric("STR", hero.forca, "Força")}${profileMetric("MAG", hero.magia, "Magia")}${profileMetric("CAR", hero.carisma, "Carisma")}${profileMetric("INT", hero.inteligencia, "Inteligência")}</div></div>`;
+  if (summary) summary.innerHTML = `<div class="profile-identity"><span class="system-label">// REGISTRO DE JORNADA</span><h1>NV. ${hero.nivel} · ${escapeHtml(titleFor(hero.nivel))}</h1><p>Seu estado atual, conquistas acumuladas e histórico de evolução.</p></div><div class="profile-metrics">${profileMetric("GOLD ATUAL", `${formatGold(hero.gold)} GOLD`, "Saldo disponível")}${profileMetric("GOLD RECEBIDO", `${formatGold(overview.gold_earned)} GOLD`, "Registrado no extrato")}${profileMetric("DIAS LIMPO", cleanDays == null ? "—" : cleanDays, cleanDays == null ? "Sem marco registrado" : `Desde ${formatCleanDate(cleanDate)}`)}${profileMetric("ATIVIDADES", overview.completed_activity_count, "Conclusões registradas")}${profileMetric("QUESTS FINALIZADAS", overview.completed_quest_count, "Metas encerradas")}${profileMetric("LIVROS LIDOS", overview.books_read, "Metas de leitura concluídas")}${profileMetric("CURSOS CONCLUÍDOS", overview.courses_completed, "Metas de curso concluídas")}${profileMetric("TREINOS CONCLUÍDOS", overview.workout_goals_completed || 0, "Metas mensais concluídas")}${profileMetric("COMPRAS PLANEJADAS", overview.purchase_goals_completed, "Metas de compra concluídas")}${profileMetric("PROTOCOLOS CONCLUÍDOS", overview.protocol_goals_completed || 0, "Desafios de dias concluídos")}</div>`;
   const cleanStatus = $("#profile-clean-status");
   if (cleanStatus) cleanStatus.textContent = cleanDays == null ? "Nenhum marco registrado. Escolha a data em que o contador deve começar." : `${cleanDays === 1 ? "1 dia limpo" : `${cleanDays} dias limpo`} desde ${formatCleanDate(cleanDate)}.`;
   const cleanInput = $("#profile-clean-date-input");
   if (cleanInput) cleanInput.value = cleanDate || new Date().toISOString().slice(0, 10);
   const cleanHistory = $("#clean-date-history");
   if (cleanHistory) cleanHistory.innerHTML = cleanDateLogs.length ? cleanDateLogs.slice(0, 20).map((item) => `<article class="history-item profile-timeline-item"><div class="history-title">Novo marco: ${escapeHtml(formatCleanDate(item.clean_date))}</div><div class="history-meta"><span class="badge">DIAS LIMPO</span>${item.previous_clean_date ? `<span class="badge">Anterior: ${escapeHtml(formatCleanDate(item.previous_clean_date))}</span>` : ""}<span class="badge">Registrado: ${escapeHtml(formatDate(item.created_at))}</span></div></article>`).join("") : `<p class="state-text">Os próximos marcos registrados aparecerão aqui.</p>`;
-  const timeline = [...history.map((item) => ({ date: item.created_at, title: item.acao, type: "Atividade", detail: `+${item.exp_ganho} EXP · +${item.pontos} ${item.atributo?.toUpperCase() || "ATR"}` })), ...goldHistory.map((item) => ({ date: item.created_at, title: item.description || item.origin || "Movimentação GOLD", type: item.transaction_type === "debit" ? "Resgate" : "GOLD", detail: `${item.transaction_type === "debit" ? "-" : "+"}${formatGold(item.amount)} GOLD · saldo ${formatGold(item.balance_after)}` }))].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const timeline = [...history.map((item) => ({ date: item.created_at, title: item.acao, type: "Atividade", detail: `+${item.exp_ganho} EXP` })), ...goldHistory.map((item) => ({ date: item.created_at, title: item.description || item.origin || "Movimentação GOLD", type: item.transaction_type === "debit" ? "Resgate" : "GOLD", detail: `${item.transaction_type === "debit" ? "-" : "+"}${formatGold(item.amount)} GOLD · saldo ${formatGold(item.balance_after)}` }))].sort((a, b) => new Date(b.date) - new Date(a.date));
   const timelineEl = $("#profile-timeline");
   if (timelineEl) timelineEl.innerHTML = timeline.length ? timeline.slice(0, 12).map((item) => `<article class="history-item profile-timeline-item"><div class="history-title">${escapeHtml(item.title)}</div><div class="history-meta"><span class="badge">${escapeHtml(item.type)}</span><span class="badge">${escapeHtml(item.detail)}</span><span class="badge">${escapeHtml(formatDate(item.date))}</span></div></article>`).join("") : `<p class="state-text">Sua linha do tempo aparecerá quando concluir a primeira atividade.</p>`;
 }
@@ -322,7 +322,6 @@ async function checkQuestSuggestion() {
     $("#suggestion-name").textContent = suggestion.name;
     $("#suggestion-description").textContent = suggestion.description;
     $("#suggestion-type").textContent = suggestionTypeLabel(suggestion.quest_type);
-    $("#suggestion-attribute").textContent = suggestion.attribute.toUpperCase();
     const modal = $("#quest-suggestion-modal");
     if (modal.showModal) modal.showModal();
     else modal.setAttribute("open", "");
@@ -506,9 +505,15 @@ function questTypeLabel(quest) {
   return quest.tipo === "principal" ? "Missão Principal" : quest.tipo === "diaria" ? "Rotina Diária" : "Side Quest";
 }
 
+function practiceName(quest) {
+  const names = { forca: "Força", magia: "Magia", inteligencia: "Inteligência", carisma: "Carisma" };
+  return names[quest.practice_attribute] || "";
+}
+
 function questRewardText(quest) {
-  if (quest.tipo === "principal") return "+30 EXP · +3 atributo";
-  return quest.tipo === "diaria" ? "+10 EXP · +1 atributo · +7 GOLD" : "+10 EXP · +1 atributo · +3 GOLD";
+  const reward = quest.tipo === "principal" ? "+30 EXP" : quest.tipo === "diaria" ? "+10 EXP · +7 GOLD" : "+10 EXP · +3 GOLD";
+  const name = practiceName(quest);
+  return name ? reward + " · +5 " + name : reward;
 }
 
 function linkedDailyQuestName(quest) {
@@ -534,7 +539,7 @@ function questHtml(quest) {
   const syncedDailyName = linkedDailyQuestName(quest);
   const label = principal ? "Principal" : daily ? "Diaria" : "Side";
   const style = principal ? "badge-main" : daily ? "badge-daily" : "";
-  return `<article class="quest-item ${done ? "done" : ""}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}"><div class="quest-main"><div class="quest-title">${escapeHtml(quest.nome)}</div><div class="quest-meta"><span class="badge ${style}">${label}</span><span class="badge">${escapeHtml(quest.atributo[0].toUpperCase() + quest.atributo.slice(1))}</span><span class="badge ${done ? "badge-done" : "badge-pending"}">${done ? "Concluida" : "Pendente"}</span>${syncedDailyName ? `<span class="badge badge-daily">⟳ Diária: ${escapeHtml(syncedDailyName)}</span>` : ""}</div>${daily ? routineHtml(quest) : hasGoal ? goalHtml(quest) : ""}</div><div class="quest-actions">${hasGoal && !done ? `<button class="btn btn-progress" type="button" data-action="progress" data-id="${quest.id}">Progresso</button>` : ""}<button class="btn btn-complete" type="button" data-action="complete" data-id="${quest.id}" ${done ? "disabled" : ""}>${done ? "Feita" : "Concluir"}</button><button class="btn btn-edit" type="button" data-action="edit" data-id="${quest.id}" aria-label="Editar quest" title="Editar quest"><span class="quest-action-icon quest-action-icon--edit" aria-hidden="true"></span></button><button class="btn btn-delete" type="button" data-action="delete" data-id="${quest.id}" aria-label="Remover quest" title="Cancelar quest"><span class="quest-action-icon quest-action-icon--cancel" aria-hidden="true"></span></button></div></article>`;
+  return `<article class="quest-item ${done ? "done" : ""}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}"><div class="quest-main"><div class="quest-title">${escapeHtml(quest.nome)}</div><div class="quest-meta"><span class="badge ${style}">${label}</span><span class="badge">${escapeHtml(practiceName(quest) || "Sem atributo")}</span><span class="badge ${done ? "badge-done" : "badge-pending"}">${done ? "Concluida" : "Pendente"}</span>${syncedDailyName ? `<span class="badge badge-daily">⟳ Diária: ${escapeHtml(syncedDailyName)}</span>` : ""}</div>${daily ? routineHtml(quest) : hasGoal ? goalHtml(quest) : ""}</div><div class="quest-actions">${hasGoal && !done ? `<button class="btn btn-progress" type="button" data-action="progress" data-id="${quest.id}">Progresso</button>` : ""}<button class="btn btn-complete" type="button" data-action="complete" data-id="${quest.id}" ${done ? "disabled" : ""}>${done ? "Feita" : "Concluir"}</button><button class="btn btn-edit" type="button" data-action="edit" data-id="${quest.id}" aria-label="Editar quest" title="Editar quest"><span class="quest-action-icon quest-action-icon--edit" aria-hidden="true"></span></button><button class="btn btn-delete" type="button" data-action="delete" data-id="${quest.id}" aria-label="Remover quest" title="Cancelar quest"><span class="quest-action-icon quest-action-icon--cancel" aria-hidden="true"></span></button></div></article>`;
 }
 
 function closeQuestDetails() {
@@ -553,7 +558,7 @@ function openQuestDetails(id) {
   const syncedDailyName = linkedDailyQuestName(quest);
   $("#detail-quest-name").textContent = quest.nome;
   $("#detail-quest-description").textContent = questDescription(quest);
-  $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(quest.atributo.toUpperCase()) + '</span><span class="badge ' + (done ? "badge-done" : "badge-pending") + '">' + (done ? "CONCLUÍDA" : "ATIVA") + '</span>' + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
+  $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(practiceName(quest) || "Sem atributo") + '</span><span class="badge ' + (done ? "badge-done" : "badge-pending") + '">' + (done ? "CONCLUÍDA" : "ATIVA") + '</span>' + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
   $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest) : hasGoal ? goalHtml(quest) : '<p class="quest-detail-empty">' + (done ? "Esta quest já foi concluída." : "Conclua esta quest quando a ação estiver finalizada.") + '</p>';
   $("#detail-quest-reward").innerHTML = '<span class="badge reward-price">' + escapeHtml(questRewardText(quest)) + '</span>' + (hasGoal ? '<span class="badge">MARCOS DE PROGRESSO: ATÉ +400 GOLD</span>' : "");
   $("#detail-quest-primary-actions").innerHTML = done ? "" : (hasGoal ? '<button class="btn btn-progress" type="button" data-action="detail-progress" data-id="' + escapeHtml(quest.id) + '">Progresso</button>' : "") + '<button class="btn btn-complete" type="button" data-action="detail-complete" data-id="' + escapeHtml(quest.id) + '">Concluir quest</button>';
@@ -885,7 +890,6 @@ function openEditModal(id) {
   $("#edit-q-nome").value = quest.nome;
   $("#edit-q-descricao").value = quest.descricao || "";
   $("#edit-q-tipo").value = quest.tipo;
-  $("#edit-q-atrib").value = quest.atributo;
   $("#edit-q-practice-atrib").value = quest.practice_attribute || "";
   $("#edit-q-semanal").value = String(quest.weekly_target || 7);
 
@@ -1029,7 +1033,8 @@ async function saveQuestEdit(event) {
   const name = $("#edit-q-nome").value.trim();
   const description = $("#edit-q-descricao").value.trim();
   const type = $("#edit-q-tipo").value;
-  const atrib = $("#edit-q-atrib").value;
+  // save_quest ainda exige a classificação antiga. Preserve-a nas edições.
+  const atrib = loadedQuests.find((q) => String(q.id) === id)?.atributo;
   const practiceAttribute = $("#edit-q-practice-atrib").value || null;
   const weeklyTarget = Number($("#edit-q-semanal").value);
   const linkedDailyQuestId = type === "principal" ? ($("#edit-q-linked-daily")?.value || null) : null;
@@ -1408,8 +1413,9 @@ async function addQuest(event) {
 
   busy(button, true);
   try {
-    const created = await db.addQuest(name, type, $("#q-atrib").value, weeklyTarget, goal, description, linkedDailyQuestId);
     const practiceField = $("#q-practice-atrib");
+    // O valor obrigatório legado não cria vínculo de prática para "Nenhum".
+    const created = await db.addQuest(name, type, practiceField.value || "forca", weeklyTarget, goal, description, linkedDailyQuestId);
     if (!practiceField.disabled && practiceField.value) await db.setQuestPracticeAttribute(created.id, practiceField.value);
     $("#q-nome").value = "";
     $("#q-descricao").value = "";
@@ -1529,9 +1535,7 @@ async function loadHistory() {
             (item) =>
               `<article class="history-item"><div class="history-title">${escapeHtml(
                 item.acao
-              )}</div><div class="history-meta"><span class="badge">+${item.exp_ganho} EXP</span><span class="badge">+${
-                item.pontos
-              } ${escapeHtml(item.atributo.toUpperCase())}</span><span class="badge">NV.${
+              )}</div><div class="history-meta"><span class="badge">+${item.exp_ganho} EXP</span><span class="badge">NV.${
                 item.nivel_atual
               }</span><span class="badge">${escapeHtml(formatDate(item.created_at))}</span></div></article>`
           )

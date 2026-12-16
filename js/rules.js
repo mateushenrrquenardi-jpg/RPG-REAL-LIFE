@@ -21,7 +21,15 @@
     return `${count} ${count === 1 ? "SEMANA DE SUCESSO" : "SEMANAS DE SUCESSO"}`;
   }
 
-  const rules = Object.freeze({ clamp, progressPercent, crossedMilestoneRewards, formatSuccessfulWeeks });
+  function practiceValueAfterDays(value, completedDays = []) {
+    return completedDays.reduce((current, completed) => clamp(current + (completed ? 0 : -1), 0, 100), clamp(value, 0, 100));
+  }
+
+  function practiceValueAfterCompletion(value) {
+    return clamp(Number(value) + 5, 0, 100);
+  }
+
+  const rules = Object.freeze({ clamp, progressPercent, crossedMilestoneRewards, formatSuccessfulWeeks, practiceValueAfterDays, practiceValueAfterCompletion });
   root.RPG_RULES = rules;
   if (typeof module !== "undefined") module.exports = rules;
 })(globalThis);

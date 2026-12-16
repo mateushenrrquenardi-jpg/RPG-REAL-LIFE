@@ -60,10 +60,11 @@ function setAppVisible(signedIn) {
 }
 
 async function loadHero() {
-  const [hero, cleanDate, avatar] = await Promise.all([
+  const [hero, cleanDate, avatar, practiceAttributes] = await Promise.all([
     db.getHero(),
     db.getCleanDate().catch(() => null),
     db.getAvatar().catch(() => null),
+    db.getPracticeAttributes().catch(() => null),
   ]);
   currentHero = hero;
   const exp = Number(hero.exp_atual), need = Number(hero.exp_necessaria);
@@ -83,11 +84,19 @@ async function loadHero() {
   const shopGold = $("#shop-gold");
   if (shopGold) shopGold.textContent = gold;
 
-  const f = $("#a-forca"), m = $("#a-magia"), c = $("#a-carisma"), i = $("#a-intel");
-  if (f) f.textContent = hero.forca;
-  if (m) m.textContent = hero.magia;
-  if (c) c.textContent = hero.carisma;
-  if (i) i.textContent = hero.inteligencia;
+  const practice = practiceAttributes || {};
+  $(".practice-attributes").hidden = !practiceAttributes;
+  for (const selector of ["#q-practice-atrib", "#edit-q-practice-atrib"]) {
+    $(selector).disabled = !practiceAttributes;
+    $(selector).closest("label").hidden = !practiceAttributes;
+  }
+  ["forca", "magia", "inteligencia", "carisma"].forEach((attribute) => {
+    const value = Math.max(0, Math.min(100, Number(practice[attribute] || 0)));
+    const valueEl = $(`#practice-${attribute}-value`);
+    const fillEl = $(`#practice-${attribute}-fill`);
+    if (valueEl) valueEl.textContent = value;
+    if (fillEl) fillEl.style.width = `${value}%`;
+  });
 
   const defaultAvatar = "assets/avatar-placeholder.svg?v=20260921-1";
   const currentAvatarSrc = avatar || defaultAvatar;
@@ -877,6 +886,7 @@ function openEditModal(id) {
   $("#edit-q-descricao").value = quest.descricao || "";
   $("#edit-q-tipo").value = quest.tipo;
   $("#edit-q-atrib").value = quest.atributo;
+  $("#edit-q-practice-atrib").value = quest.practice_attribute || "";
   $("#edit-q-semanal").value = String(quest.weekly_target || 7);
 
   const goalType = quest.goal_type || "";
@@ -1020,6 +1030,7 @@ async function saveQuestEdit(event) {
   const description = $("#edit-q-descricao").value.trim();
   const type = $("#edit-q-tipo").value;
   const atrib = $("#edit-q-atrib").value;
+  const practiceAttribute = $("#edit-q-practice-atrib").value || null;
   const weeklyTarget = Number($("#edit-q-semanal").value);
   const linkedDailyQuestId = type === "principal" ? ($("#edit-q-linked-daily")?.value || null) : null;
   const button = event.submitter || $("#edit-quest-form button[type=submit]");
@@ -1035,6 +1046,7 @@ async function saveQuestEdit(event) {
   busy(button, true, "Salvando...");
   try {
     await db.updateQuest(id, { nome: name, tipo: type, atributo: atrib, weeklyTarget, goal, description, linkedDailyQuestId });
+    if (!$("#edit-q-practice-atrib").disabled) await db.setQuestPracticeAttribute(id, practiceAttribute);
     closeEditModal();
     await loadQuests();
     toast("Quest atualizada.");
@@ -1396,9 +1408,12 @@ async function addQuest(event) {
 
   busy(button, true);
   try {
-    await db.addQuest(name, type, $("#q-atrib").value, weeklyTarget, goal, description, linkedDailyQuestId);
+    const created = await db.addQuest(name, type, $("#q-atrib").value, weeklyTarget, goal, description, linkedDailyQuestId);
+    const practiceField = $("#q-practice-atrib");
+    if (!practiceField.disabled && practiceField.value) await db.setQuestPracticeAttribute(created.id, practiceField.value);
     $("#q-nome").value = "";
     $("#q-descricao").value = "";
+    $("#q-practice-atrib").value = "";
     $("#q-goal-type").value = "";
     if ($("#q-linked-daily")) $("#q-linked-daily").value = "";
     $("#q-goal-livro-nome").value = "";

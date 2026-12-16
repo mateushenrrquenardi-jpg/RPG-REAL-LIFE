@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261118-cyberpunk-theme-1">
+  <link rel="stylesheet" href="styles.css?v=20261216-practice-1">
   <script>
     (function() {
       try {
@@ -92,28 +92,13 @@
         </div>
       </div>
 
-      <div class="attribute-grid" aria-label="Atributos">
-        <article class="attribute-card">
-          <span>STR</span>
-          <strong id="a-forca">-</strong>
-          <small>Força</small>
-        </article>
-        <article class="attribute-card">
-          <span>MAG</span>
-          <strong id="a-magia">-</strong>
-          <small>Magia</small>
-        </article>
-        <article class="attribute-card">
-          <span>CAR</span>
-          <strong id="a-carisma">-</strong>
-          <small>Carisma</small>
-        </article>
-        <article class="attribute-card">
-          <span>INT</span>
-          <strong id="a-intel">-</strong>
-          <small>Inteligência</small>
-        </article>
-      </div>
+      <section class="practice-attributes" aria-label="Atributos — Ritmo de prática" hidden>
+        <div class="practice-attributes-header"><strong>Atributos</strong><span>Ritmo de prática</span></div>
+        <div class="practice-attribute"><div><span>Força</span><strong id="practice-forca-value">0</strong></div><div class="practice-track"><i id="practice-forca-fill"></i></div></div>
+        <div class="practice-attribute"><div><span>Magia</span><strong id="practice-magia-value">0</strong></div><div class="practice-track"><i id="practice-magia-fill"></i></div></div>
+        <div class="practice-attribute"><div><span>Inteligência</span><strong id="practice-inteligencia-value">0</strong></div><div class="practice-track"><i id="practice-inteligencia-fill"></i></div></div>
+        <div class="practice-attribute"><div><span>Carisma</span><strong id="practice-carisma-value">0</strong></div><div class="practice-track"><i id="practice-carisma-fill"></i></div></div>
+      </section>
       <p class="hero-panel-hint">Abrir painel completo do herói →</p>
     </section>
 
@@ -173,12 +158,22 @@
             </label>
 
             <label class="field">
-              <span>Atributo</span>
+              <span>Atributo de XP</span>
               <select id="q-atrib">
                 <option value="forca">Força</option>
                 <option value="magia">Magia</option>
                 <option value="carisma">Carisma</option>
                 <option value="inteligencia">Inteligência</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Atributo (opcional)</span>
+              <select id="q-practice-atrib">
+                <option value="">Nenhum</option>
+                <option value="forca">Força</option>
+                <option value="magia">Magia</option>
+                <option value="inteligencia">Inteligência</option>
+                <option value="carisma">Carisma</option>
               </select>
             </label>
             <label id="q-semanal-field" class="field" style="display: none;" hidden>
@@ -644,12 +639,22 @@
           </label>
 
           <label class="field">
-            <span>Atributo</span>
+            <span>Atributo de XP</span>
             <select id="edit-q-atrib">
               <option value="forca">Força</option>
               <option value="magia">Magia</option>
               <option value="carisma">Carisma</option>
               <option value="inteligencia">Inteligência</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Atributo (opcional)</span>
+            <select id="edit-q-practice-atrib">
+              <option value="">Nenhum</option>
+              <option value="forca">Força</option>
+              <option value="magia">Magia</option>
+              <option value="inteligencia">Inteligência</option>
+              <option value="carisma">Carisma</option>
             </select>
           </label>
           <label id="edit-q-semanal-field" class="field" style="display: none;" hidden>
@@ -939,8 +944,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20260912-tech-1"></script>
-  <script src="js/rules.js?v=20261118-successful-weeks-1"></script>
-  <script src="db.js?v=20261212-avatar-jwt-fix-1"></script>
-  <script src="app.js?v=20261118-cyberpunk-theme-1"></script>
+  <script src="js/rules.js?v=20261216-practice-1"></script>
+  <script src="db.js?v=20261216-practice-1"></script>
+  <script src="app.js?v=20261216-practice-1"></script>
 </body>
 </html>

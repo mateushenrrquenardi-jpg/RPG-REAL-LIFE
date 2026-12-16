@@ -159,6 +159,21 @@ const db = (() => {
     return data;
   }
 
+  async function getPracticeAttributes() {
+    const { data, error } = await client.rpc("get_practice_attributes");
+    throwOnError(error);
+    return data;
+  }
+
+  async function setQuestPracticeAttribute(id, practiceAttribute) {
+    const { data, error } = await client.rpc("set_quest_practice_attribute", {
+      p_quest_id: id,
+      p_practice_attribute: practiceAttribute || null,
+    });
+    throwOnError(error);
+    return data;
+  }
+
   async function addCustomReward({ name, description, realValue, goldPrice, rarity }) {
     const { data, error } = await client.rpc("save_custom_reward", {
       p_name: name, p_description: description || null, p_real_value: realValue, p_gold_price: goldPrice, p_rarity: rarity,
@@ -307,7 +322,7 @@ const db = (() => {
   }
 
   async function exportAll() {
-    const [hero, quests, historico, goldHistory, customRewards, cleanDate, avatar] = await Promise.all([
+    const [hero, quests, historico, goldHistory, customRewards, cleanDate, avatar, practiceAttributes] = await Promise.all([
       getHero(),
       getQuests(),
       getHistorico(),
@@ -315,9 +330,10 @@ const db = (() => {
       getCustomRewards(),
       getCleanDate().catch(() => null),
       getAvatar().catch(() => null),
+      getPracticeAttributes().catch(() => null),
     ]);
     const cleanDateLogs = await getCleanDateLogs().catch(() => []);
-    return { hero, quests, historico, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, exportedAt: new Date().toISOString() };
+    return { hero, quests, historico, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, practice_attributes: practiceAttributes, exportedAt: new Date().toISOString() };
   }
 
   async function getLifeGoals() {
@@ -356,7 +372,7 @@ const db = (() => {
 
   return {
     signUp, signIn, signOut, getSession, onAuthChange,
-    getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
+    getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
     getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, setAvatar,

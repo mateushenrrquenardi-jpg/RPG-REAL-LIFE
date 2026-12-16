@@ -23,6 +23,7 @@ Execute no SQL Editor do Supabase, uma única vez e exatamente nesta ordem. Não
 19. `20261118_routine_successful_weeks.sql`
 20. `20261207_sync_main_quest_to_daily.sql`
 21. `20261207_daily_meter_goal.sql`
+22. `20261216_practice_attributes.sql`
 
 ## Convenções
 

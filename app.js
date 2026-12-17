@@ -52,7 +52,14 @@ function safeLocalSet(key, value) {
   try { localStorage.setItem(key, value); } catch (_) { /* armazenamento opcional */ }
 }
 
+function updateProtocolMode(quests) {
+  const active = quests.some(q => q.tipo === "principal" && q.goal_type === "protocolo" && q.status === "ativa");
+  document.documentElement.toggleAttribute("data-protocol", active);
+  $("#hero-mode").textContent = active ? "Protocolo ativo" : "RPG Real Life";
+}
+
 function setAppVisible(signedIn) {
+  if (!signedIn) updateProtocolMode([]);
   const authScreen = $("#auth-screen");
   const appScreen = $("#app-screen");
   if (authScreen) authScreen.hidden = signedIn;
@@ -619,6 +626,7 @@ async function loadQuests() {
     .filter((q) => q.tipo !== "diaria" && q.status === "ativa")
     .sort((a, b) => Number(b.goal_type === "medidor_diario") - Number(a.goal_type === "medidor_diario"));
   loadedQuests = quests;
+  updateProtocolMode(quests);
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   const dailySummary = $("#daily-summary");
   if (dailySummary) dailySummary.textContent = daily.length ? `${daily.filter((q) => q.status === "concluida").length}/${daily.length} concluidas hoje · ciclo semanal inicia domingo` : "Nenhuma diaria cadastrada ainda.";

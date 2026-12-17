@@ -1,9 +1,23 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-starting>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RPG da Vida Real - Mateus</title>
+  <style>
+    html[data-starting] { --startup-bg: #0c0b0e; background: var(--startup-bg); }
+    html[data-starting][data-theme="light"] { --startup-bg: #faf9f8; }
+    html[data-starting] body { background: var(--startup-bg); }
+    html[data-starting] body > :not(#startup), html:not([data-starting]) #startup { display: none !important; }
+    #startup { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px;
+      font: 14px monospace; letter-spacing: .16em; }
+    #startup::before { content: ""; width: 60px; height: 4px;
+      background: repeating-linear-gradient(115deg, currentColor 0 6px, transparent 6px 10px);
+      animation: sync-pulse 1s ease-in-out infinite alternate; }
+    @keyframes sync-pulse { from { opacity: .25; } to { opacity: .9; } }
+    @media (prefers-reduced-motion: reduce) { #startup::before { animation: none; } }
+    #startup a { color: inherit; letter-spacing: normal; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -36,6 +50,19 @@
   </style>
 </head>
 <body>
+  <div id="startup" role="status">
+    <span id="startup-label">RPG REAL LIFE</span>
+    <a id="startup-retry" href="" hidden>Tentar novamente</a>
+  </div>
+  <script>
+    function startupFailed() {
+      document.getElementById("startup-label").textContent = "Falha ao carregar o painel";
+      document.getElementById("startup-retry").hidden = false;
+    }
+    setTimeout(function () {
+      if (document.documentElement.hasAttribute("data-starting")) startupFailed();
+    }, 15000);
+  </script>
   <main id="auth-screen" class="app-shell">
     <section class="panel" aria-label="Login">
       <div class="panel-header">
@@ -940,7 +967,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261216-practice-1"></script>
-  <script src="app.js?v=20261216-protocol-1"></script>
+  <script src="db.js?v=20261216-avatar-1"></script>
+  <script src="app.js?v=20261216-startup-1"></script>
 </body>
 </html>

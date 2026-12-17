@@ -7,6 +7,7 @@ let loadedQuests = [];
 let pendingAvatarData = null;
 let currentProgressQuest = null;
 let currentHero = null;
+let activeUserId = null;
 let currentQuestSuggestion = null;
 let currentQuestDetail = null;
 let lastDockScrollY = 0;
@@ -67,12 +68,13 @@ function setAppVisible(signedIn) {
 }
 
 async function loadHero() {
-  const [hero, cleanDate, avatar, practiceAttributes] = await Promise.all([
+  const userId = activeUserId;
+  const [hero, cleanDate, practiceAttributes] = await Promise.all([
     db.getHero(),
     db.getCleanDate().catch(() => null),
-    db.getAvatar().catch(() => null),
     db.getPracticeAttributes().catch(() => null),
   ]);
+  if (userId !== activeUserId) return;
   currentHero = hero;
   const exp = Number(hero.exp_atual), need = Number(hero.exp_necessaria);
   const expFill = $("#exp-fill");
@@ -105,6 +107,10 @@ async function loadHero() {
     if (fillEl) fillEl.style.width = `${value}%`;
   });
 
+  updateLifeDesignAccess();
+}
+
+function renderAvatar(avatar) {
   const defaultAvatar = "assets/avatar-placeholder.svg?v=20260921-1";
   const currentAvatarSrc = avatar || defaultAvatar;
   const heroAvatar = $("#hero-avatar");
@@ -117,9 +123,6 @@ async function loadHero() {
     preview.src = currentAvatarSrc;
     preview.alt = avatar ? "Preview do avatar de Mateus" : "Preview do avatar padrão";
   }
-
-  updateLifeDesignAccess();
-
 }
 
 function formatGold(value) { return Number(value || 0).toLocaleString("pt-BR"); }
@@ -602,6 +605,7 @@ function currentManausDayKey() {
 }
 
 async function loadQuests() {
+  const userId = activeUserId;
   // Reset automático das diárias e medidores diários quando o dia virar (America/Manaus)
   const todayKey = currentManausDayKey();
   const lastSeenDay = safeLocalGet("rpg_last_seen_day");
@@ -621,6 +625,7 @@ async function loadQuests() {
     } catch (_) { /* silencioso */ }
   }
 
+  if (userId !== activeUserId) return;
   const daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida"));
   const active = quests
     .filter((q) => q.tipo !== "diaria" && q.status === "ativa")
@@ -1374,11 +1379,14 @@ async function saveAvatar() {
   const urlVal = $("#avatar-url-input").value.trim();
   const finalAvatar = urlVal || pendingAvatarData;
   if (!finalAvatar) return toast("Escolha uma imagem ou informe um link.");
+  if (urlVal && (!/^https?:\/\//i.test(urlVal) || !$("#avatar-url-input").checkValidity() || urlVal.length > 4096)) {
+    return toast("Informe um link de imagem válido com http ou https.");
+  }
   const button = $("#btn-save-avatar");
   busy(button, true, "Salvando...");
   try {
     await db.setAvatar(finalAvatar);
-    await loadHero();
+    renderAvatar(finalAvatar);
     closeAvatarModal();
     toast("Foto de perfil atualizada!");
   } catch (error) {
@@ -1393,7 +1401,7 @@ async function resetAvatarDefault() {
   busy(button, true, "Restaurando...");
   try {
     await db.setAvatar(null);
-    await loadHero();
+    renderAvatar(null);
     closeAvatarModal();
     toast("Foto padrão restaurada!");
   } catch (error) {
@@ -1668,11 +1676,9 @@ async function login(event) {
     if (button.dataset?.mode === "signup") {
       const data = await db.signUp(email, password);
       toast(data.session ? "Conta criada." : "Conta criada. Confirme o email para entrar.");
-      if (data.session) await boot(data.session);
     } else {
-      const data = await db.signIn(email, password);
+      await db.signIn(email, password);
       toast("Login realizado.");
-      if (data.session) await boot(data.session);
     }
   } catch (error) {
     toast(error.message);
@@ -1682,12 +1688,40 @@ async function login(event) {
 }
 
 async function boot(session) {
-  setAppVisible(Boolean(session));
-  if (session) {
+  const root = document.documentElement;
+  if (!session) {
+    activeUserId = null;
+    currentHero = null;
+    renderAvatar(null);
+    setAppVisible(false);
+    root.removeAttribute("data-starting");
+    return;
+  }
+  const userId = session.user.id;
+  if (activeUserId === userId) {
+    if (!root.hasAttribute("data-starting")) await refresh();
+    return;
+  }
+  activeUserId = userId;
+  root.setAttribute("data-starting", "");
+  try {
+    // O primeiro quadro do painel já deve ter a cor das missões atuais.
+    const [, , avatar] = await Promise.all([
+      loadHero(), loadQuests(), db.getAvatar().catch(() => null),
+    ]);
+    if (activeUserId !== userId) return;
+    renderAvatar(avatar);
     const accEmail = $("#account-email");
     if (accEmail) accEmail.textContent = session.user.email;
-    await refresh();
-    await checkQuestSuggestion();
+    setAppVisible(true);
+    root.removeAttribute("data-starting");
+    loadShop();
+    checkQuestSuggestion();
+  } catch (error) {
+    if (activeUserId === userId) {
+      console.error(error);
+      startupFailed();
+    }
   }
 }
 
@@ -1768,7 +1802,7 @@ function bind() {
   };
   $("#btn-logout").onclick = async () => {
     await db.signOut();
-    setAppVisible(false);
+    await boot(null);
   };
   $("#quest-form").onsubmit = addQuest;
   $("#hero-panel").onclick = openProfilePanel;
@@ -1917,8 +1951,11 @@ function bind() {
 async function init() {
   bind();
   const session = await db.getSession();
-  await boot(session);
   db.onAuthChange((nextSession) => boot(nextSession));
+  await boot(session);
 }
 
-init().catch((error) => toast(error.message));
+init().catch((error) => {
+  console.error(error);
+  startupFailed();
+});

@@ -292,32 +292,23 @@ const db = (() => {
 
   async function getAvatar() {
     const user = await requireUser();
-    const localAvatar = safeStorageGet(`rpg_avatar_${user.id}`);
-    if (localAvatar) return localAvatar;
-    const metaAvatar = user.user_metadata?.custom_avatar;
-    if (metaAvatar) return metaAvatar;
-    return null;
+    const key = `rpg_avatar_${user.id}`;
+    const cached = safeStorageGet(key);
+    const { data, error } = await client.from("hero_avatars")
+      .select("avatar").eq("user_id", user.id).maybeSingle();
+    if (error || !data) {
+      // Compatibilidade com fotos anteriores e leituras temporariamente indisponíveis.
+      return cached ?? user.user_metadata?.custom_avatar ?? null;
+    }
+    if (data.avatar !== cached) safeStorageSet(key, data.avatar || "");
+    return data.avatar;
   }
 
   async function setAvatar(avatarUrlOrBase64) {
     const user = await requireUser();
-    if (avatarUrlOrBase64) {
-      safeStorageSet(`rpg_avatar_${user.id}`, avatarUrlOrBase64);
-    } else {
-      safeStorageRemove(`rpg_avatar_${user.id}`);
-    }
-    // Imagens base64 (data:) inflam o JWT de sessao e causam 400 Bad Request no gateway do Supabase.
-    // Mantemos base64 apenas no localStorage e salvamos no user_metadata somente URLs curtas.
-    const metadataAvatar =
-      avatarUrlOrBase64 && !isOversizedAvatarMetadata(avatarUrlOrBase64)
-        ? avatarUrlOrBase64
-        : null;
-    if (metadataAvatar !== (user.user_metadata?.custom_avatar || null)) {
-      const { error } = await client.auth.updateUser({
-        data: { custom_avatar: metadataAvatar },
-      });
-      throwOnError(error);
-    }
+    const { error } = await client.rpc("save_hero_avatar", { p_avatar: avatarUrlOrBase64 || null });
+    throwOnError(error);
+    safeStorageSet(`rpg_avatar_${user.id}`, avatarUrlOrBase64 || "");
     return avatarUrlOrBase64;
   }
 
@@ -367,7 +358,10 @@ const db = (() => {
   }
 
   function onAuthChange(handler) {
-    return client.auth.onAuthStateChange((_event, session) => handler(session));
+    // init() já leu a sessão. Aguarde a liberação do lock do Auth antes das consultas.
+    return client.auth.onAuthStateChange((event, session) => {
+      if (event !== "INITIAL_SESSION") setTimeout(() => handler(session), 0);
+    });
   }
 
   return {

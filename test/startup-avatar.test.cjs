@@ -75,7 +75,7 @@ test("a primeira exibição aguarda o protocolo e o avatar, inclusive após novo
     const opening = context.boot({ user: { id: "a" } });
     assert.equal(attrs.has("data-starting"), true);
     assert.equal(app.hidden, true);
-    resolveQuests(active ? [{ tipo: "principal", goal_type: "protocolo", status: "ativa" }] : []);
+    resolveQuests([{ tipo: "principal", goal_type: active ? "protocolo" : "desafio", status: "ativa", goal_total: 14, goal_current: 2 }]);
     await opening;
     assert.equal(failed, false);
     assert.equal(attrs.has("data-starting"), false);

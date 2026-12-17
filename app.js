@@ -53,8 +53,13 @@ function safeLocalSet(key, value) {
   try { localStorage.setItem(key, value); } catch (_) { /* armazenamento opcional */ }
 }
 
+function isDayGoal(type) {
+  return type === "protocolo" || type === "desafio";
+}
+
 function updateProtocolMode(quests) {
-  const active = quests.some(q => q.tipo === "principal" && q.goal_type === "protocolo" && q.status === "ativa");
+  const active = quests.some(q => q.tipo === "principal" && q.goal_type === "protocolo" &&
+    q.status === "ativa" && Number(q.goal_current ?? 0) < Number(q.goal_total));
   document.documentElement.toggleAttribute("data-protocol", active);
   $("#hero-mode").textContent = active ? "Protocolo ativo" : "RPG Real Life";
 }
@@ -422,7 +427,8 @@ function formatReais(value) {
 }
 
 function goalUnitFor(quest) {
-  return quest.goal_unit || (quest.goal_type === "livro" ? "paginas" : quest.goal_type === "compra" ? "reais" : quest.goal_type === "treino" ? "treinos" : quest.goal_type === "protocolo" ? "dias" : quest.goal_type === "medidor_diario" ? "litros" : "aulas");
+  if (isDayGoal(quest.goal_type)) return "dias";
+  return quest.goal_unit || (quest.goal_type === "livro" ? "paginas" : quest.goal_type === "compra" ? "reais" : quest.goal_type === "treino" ? "treinos" : quest.goal_type === "medidor_diario" ? "litros" : "aulas");
 }
 
 function goalUnitSuffix(unit) {
@@ -687,8 +693,8 @@ function syncGoalFields() {
   compraFields.hidden = goalType !== "compra";
   compraFields.style.display = goalType === "compra" ? "grid" : "none";
 
-  protocoloFields.hidden = goalType !== "protocolo";
-  protocoloFields.style.display = goalType === "protocolo" ? "grid" : "none";
+  protocoloFields.hidden = !isDayGoal(goalType);
+  protocoloFields.style.display = isDayGoal(goalType) ? "grid" : "none";
 
   if (medidorFields) {
     medidorFields.hidden = goalType !== "medidor_diario";
@@ -756,8 +762,8 @@ function syncEditGoalFields() {
   compraFields.hidden = goalType !== "compra";
   compraFields.style.display = goalType === "compra" ? "grid" : "none";
 
-  protocoloFields.hidden = goalType !== "protocolo";
-  protocoloFields.style.display = goalType === "protocolo" ? "grid" : "none";
+  protocoloFields.hidden = !isDayGoal(goalType);
+  protocoloFields.style.display = isDayGoal(goalType) ? "grid" : "none";
 
   if (medidorFields) {
     medidorFields.hidden = goalType !== "medidor_diario";
@@ -857,7 +863,7 @@ function getGoalFromForm(prefix) {
     return { type: "treino", targetName, unit: "treinos", total, current, periodMonth: `${periodMonth}-01` };
   }
 
-  if (goalType === "protocolo") {
+  if (isDayGoal(goalType)) {
     const targetName = $(`#${prefix}-goal-protocolo-nome`).value.trim();
     const totalVal = $(`#${prefix}-goal-protocolo-total`).value;
     const total = Number(totalVal);
@@ -869,7 +875,7 @@ function getGoalFromForm(prefix) {
     if (!Number.isInteger(current) || current < 0) throw new Error("A quantidade de dias não pode ser negativa.");
     if (current > total) throw new Error("Os dias já concluídos não podem ser maiores que a meta.");
 
-    return { type: "protocolo", targetName, unit: "dias", total, current };
+    return { type: goalType, targetName, unit: "dias", total, current };
   }
 
   if (goalType === "medidor_diario") {
@@ -977,7 +983,7 @@ function openEditModal(id) {
     $("#edit-q-goal-protocolo-nome").value = "";
     $("#edit-q-goal-protocolo-total").value = "";
     $("#edit-q-goal-protocolo-current").value = "0";
-  } else if (goalType === "protocolo") {
+  } else if (isDayGoal(goalType)) {
     $("#edit-q-goal-protocolo-nome").value = quest.goal_target_name || quest.nome || "";
     $("#edit-q-goal-protocolo-total").value = quest.goal_total || "";
     $("#edit-q-goal-protocolo-current").value = quest.goal_current != null ? quest.goal_current : 0;
@@ -1164,7 +1170,7 @@ function openProgressModal(id) {
       input.value = current || "";
       input.placeholder = `Ex: ${Math.min(100, current + 10)}`;
     }
-  } else if (quest.goal_type === "protocolo") {
+  } else if (isDayGoal(quest.goal_type)) {
     label.textContent = "Quantos dias você concluiu agora? (será somado)";
     const remaining = Math.max(0, total - current);
     hint.textContent = remaining > 0 ? `Máximo para atingir a meta: +${remaining} dias.` : "Meta já atingida!";

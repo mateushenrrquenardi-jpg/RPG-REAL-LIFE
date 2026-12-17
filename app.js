@@ -1272,11 +1272,13 @@ async function saveQuestProgress(event) {
 
   busy(button, true, "Salvando...");
   try {
+    const previousHero = currentHero;
     const result = await db.updateQuestProgress(quest.id, newCurrent);
     closeProgressModal();
     await Promise.all([loadQuests(), loadHero(), loadShop()]);
     const goldAwarded = Number(result.result?.gold_awarded || 0);
     const dailySyncedName = result.result?.daily_synced ? result.result?.daily_synced_name : null;
+    if (result.result?.daily_synced && showLevelUp(previousHero, currentHero, dailySyncedName)) return;
     if (goldAwarded > 0 && dailySyncedName) {
       toast(`Marco de progresso! +${goldAwarded} GOLD · Diária "${dailySyncedName}" concluída!`);
     } else if (goldAwarded > 0) {
@@ -1452,26 +1454,40 @@ async function addQuest(event) {
   }
 }
 
+function showLevelUp(before, after, questName) {
+  const level = Number(after?.nivel);
+  if (!(level > Number(before?.nivel)) || before.user_id !== after.user_id) return false;
+  const modal = $("#level-up-modal");
+  const gold = Math.max(0, Number(after.gold || 0) - Number(before.gold || 0));
+  $("#level-up-number").textContent = level;
+  $("#level-up-title").textContent = titleFor(level);
+  $("#level-up-quest").textContent = questName
+    ? `Você subiu de nível ao concluir “${questName}”!`
+    : "Você subiu de nível!";
+  $("#level-up-gold").textContent = gold ? `+${formatGold(gold)} GOLD` : "";
+  $("#level-up-gold").hidden = !gold;
+  if (!modal.open) modal.showModal();
+  return true;
+}
+
 async function completeQuest(id, button) {
   busy(button, true);
   try {
     const quest = loadedQuests.find((q) => String(q.id) === String(id));
     const isDaily = quest && quest.tipo === "diaria";
     const isSide = quest && quest.tipo === "side";
-    const prevLevel = currentHero ? Number(currentHero.nivel) : 1;
+    const previousHero = currentHero;
     const prevGold = currentHero ? Number(currentHero.gold || 0) : 0;
     const result = await db.completeQuest(id);
+    const leveledUp = showLevelUp(previousHero, result.hero, quest?.nome);
     await refresh();
-    
-    const newLevel = Number(result.hero.nivel);
+    if (leveledUp) return;
+
     const newGold = Number(result.hero.gold || 0);
     const goldGained = Math.max(0, newGold - prevGold);
-    const leveledUp = newLevel > prevLevel;
     const standardGold = isDaily ? 7 : isSide ? 3 : 0;
     
-    if (leveledUp) {
-      toast(`🏆 LEVEL UP! Nível ${newLevel}! +${goldGained} GOLD recebido!`);
-    } else if (goldGained > standardGold) {
+    if (goldGained > standardGold) {
       toast(`⭐ Marco de rotina concluído! +10 EXP • +${goldGained} GOLD!`);
     } else {
       const expEarned = isDaily || isSide ? 10 : 30;

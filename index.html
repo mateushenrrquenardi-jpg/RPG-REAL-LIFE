@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261216-practice-3">
+  <link rel="stylesheet" href="styles.css?v=20261216-level-up-1">
   <script>
     (function() {
       try {
@@ -522,6 +522,20 @@
     </nav>
   </main>
 
+  <dialog id="level-up-modal" class="modal-dialog suggestion-modal" aria-labelledby="level-up-heading" aria-describedby="level-up-rank level-up-quest level-up-gold">
+    <form method="dialog" class="modal-content panel">
+      <div class="suggestion-signal"><span></span>LEVEL UP<span></span></div>
+      <h2 id="level-up-heading">Parabéns, Mateus!</h2>
+      <div id="level-up-rank">
+        <div class="level-emblem">NÍVEL<strong id="level-up-number"></strong></div>
+        <strong id="level-up-title"></strong>
+      </div>
+      <p id="level-up-quest"></p>
+      <strong id="level-up-gold"></strong>
+      <button type="submit" class="btn btn-secondary" autofocus>Continuar a jornada</button>
+    </form>
+  </dialog>
+
   <dialog id="quest-suggestion-modal" class="modal-dialog suggestion-modal" aria-labelledby="suggestion-name">
     <div class="modal-content panel">
       <div class="suggestion-signal"><span></span>SINAL DE QUEST OPCIONAL</div>
@@ -927,6 +941,6 @@
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
   <script src="db.js?v=20261216-practice-1"></script>
-  <script src="app.js?v=20261216-practice-2"></script>
+  <script src="app.js?v=20261216-level-up-1"></script>
 </body>
 </html>

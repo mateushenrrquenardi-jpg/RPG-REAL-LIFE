@@ -1355,6 +1355,31 @@ textarea {
   text-transform: uppercase;
 }
 
+#level-up-modal {
+  width: min(440px, 92vw);
+  text-align: center;
+}
+
+#level-up-modal .suggestion-signal { justify-content: center; letter-spacing: .24em; }
+#level-up-modal .level-emblem {
+  display: grid;
+  place-content: center;
+  width: 116px;
+  aspect-ratio: 1;
+  margin: 4px auto 16px;
+  border: 2px solid var(--amber);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 87, .16), transparent);
+  box-shadow: 0 0 26px rgba(255, 200, 87, .2), inset 0 0 0 5px var(--surface), inset 0 0 0 6px var(--amber);
+  color: var(--amber);
+  font: 12px "Share Tech Mono", monospace;
+  letter-spacing: .12em;
+}
+#level-up-number { font: 700 52px/1 "Rajdhani", sans-serif; letter-spacing: normal; }
+#level-up-title { color: var(--cyan); font-size: 25px; line-height: 1.1; }
+#level-up-quest { overflow-wrap: anywhere; font-size: 17px; }
+#level-up-gold { color: var(--amber); font: 16px "Share Tech Mono", monospace; }
+
 .suggestion-description,
 .suggestion-note {
   margin: 0;

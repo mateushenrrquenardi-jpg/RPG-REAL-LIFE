@@ -82,7 +82,15 @@ button {
 .practice-attributes-header span { color: var(--muted); font: 10px "Share Tech Mono", monospace; text-transform: uppercase; letter-spacing: .08em; }
 .practice-attribute + .practice-attribute { margin-top: 8px; }
 .practice-attribute span { color: var(--muted); font-size: 13px; }
-.practice-attribute strong { color: var(--cyan); font: 12px "Share Tech Mono", monospace; }
+/* Mantém o valor disponível para leitores de tela. */
+.practice-attribute strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .practice-track { height: 4px; margin-top: 3px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, .1); }
 .practice-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--pink)); box-shadow: 0 0 7px rgba(69, 217, 255, .45); transition: width 220ms ease; }
 

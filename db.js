@@ -227,6 +227,14 @@ const db = (() => {
     return { success: true, quest: data };
   }
 
+  async function addDailyMeterProgress(id, amount, unit) {
+    const { data, error } = await client.rpc("add_daily_meter_progress", {
+      p_quest_id: id, p_amount: amount, p_unit: unit,
+    });
+    throwOnError(error);
+    return { success: true, result: data };
+  }
+
   async function updateQuestProgress(id, currentProgress) {
     const { data, error } = await client.rpc("update_main_quest_progress", {
       p_quest_id: id,
@@ -391,7 +399,7 @@ const db = (() => {
   return {
     signUp, signIn, signOut, getSession, onAuthChange,
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
-    deleteQuest, saveDailyQuest, setDailyFailure, resetDailies, resetAll, exportAll,
+    deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
     getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, setAvatar,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,

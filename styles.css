@@ -1190,6 +1190,33 @@ textarea {
   box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
 }
 
+.meter-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.meter-shortcuts .btn {
+  min-height: 42px;
+  padding: 4px;
+  font-size: 13px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-transform: none;
+  touch-action: manipulation;
+}
+
+.meter-shortcuts .btn:only-child {
+  grid-column: 1 / -1;
+  font-size: 16px;
+}
+
+.meter-shortcuts .btn:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
 .goal-card--daily-meter.goal-complete {
   border-color: rgba(141, 240, 143, 0.65);
   background: rgba(141, 240, 143, 0.065);

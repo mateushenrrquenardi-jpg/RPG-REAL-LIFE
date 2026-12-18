@@ -442,6 +442,22 @@ function formatGoalMonth(value) {
   return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(date).toUpperCase();
 }
 
+function meterShortcuts(quest) {
+  if (quest.tipo !== "principal" || quest.goal_type !== "medidor_diario" || quest.status !== "ativa") return "";
+  const unit = quest.goal_unit;
+  if (!["ml", "litros", "unidades"].includes(unit)) return "";
+  const amounts = unit === "unidades" ? [1] : [250, 500, 1000];
+  const full = Number(quest.goal_current) >= Number(quest.goal_total);
+  const buttons = amounts.map(value => {
+    const label = unit === "unidades" ? "+1" : value === 1000 ? "+1 L" : `+${value} ml`;
+    const amount = unit === "litros" ? value / 1000 : value;
+    return `<button type="button" class="btn btn-progress" data-action="meter-add"
+      data-id="${escapeHtml(quest.id)}" data-amount="${amount}" data-unit="${unit}"
+      aria-label="Registrar ${label} em ${escapeHtml(quest.nome)}" ${full ? "disabled" : ""}>${label}</button>`;
+  });
+  return `<div class="meter-shortcuts" role="group" aria-label="Registro rápido">${buttons.join("")}</div>`;
+}
+
 function goalHtml(quest) {
   if (quest.tipo !== "principal" || !quest.goal_type || !quest.goal_total) return "";
   const total = Number(quest.goal_total);
@@ -449,7 +465,7 @@ function goalHtml(quest) {
   const pct = progressPercent(current, total);
   const isDailyMeter = quest.goal_type === "medidor_diario";
   const triggerPct = isDailyMeter ? Math.max(1, Math.min(100, Number(quest.goal_trigger_pct || 80))) : 100;
-  const isComplete = isDailyMeter ? pct >= triggerPct : current >= total;
+  const isComplete = isDailyMeter ? current * 100 >= total * triggerPct : current >= total;
   const unit = goalUnitFor(quest);
   const targetName = escapeHtml(quest.goal_target_name || quest.nome);
   const periodMonth = quest.goal_type === "treino" ? formatGoalMonth(quest.goal_period_month) : "";
@@ -479,7 +495,7 @@ function goalHtml(quest) {
     ? `<span class="goal-threshold-mark" style="left:${triggerPct}%" title="Meta diária: ${triggerPct}%"></span>`
     : "";
   const dailyMetaLabel = isDailyMeter ? ` · ZERA TODO DIA` : "";
-  return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>`;
+  return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>${meterShortcuts(quest)}`;
 }
 
 function routineHtml(quest) {
@@ -1187,6 +1203,7 @@ function openProgressModal(id) {
     </div>
     <div>Meta: <strong>${targetName}</strong>${quest.goal_type === "treino" && formatGoalMonth(quest.goal_period_month) ? ` · ${escapeHtml(formatGoalMonth(quest.goal_period_month))}` : ""}</div>
     <div style="margin-top: 4px; color: var(--muted); font-size: 12px;">Progresso atual: <strong style="color: var(--cyan);">${escapeHtml(currentText)}</strong> (${pct}%)</div>
+    ${meterShortcuts(quest)}
   `;
 
   const input = $("#prog-input-value");
@@ -1270,7 +1287,7 @@ function openProgressModal(id) {
     input.max = String(remaining);
     input.step = "any";
     input.value = "";
-    input.placeholder = unit === "ml" ? "Ex: 250" : "Ex: 0.5";
+    input.placeholder = unit === "ml" ? "Ex: 250" : unit === "unidades" ? "Ex: 1" : "Ex: 0.5";
   }
 
   updateProgressPreview();
@@ -1299,7 +1316,7 @@ function updateProgressPreview() {
   const pct = progressPercent(newCurrent, total);
   const isDailyMeter = quest.goal_type === "medidor_diario";
   const triggerPct = isDailyMeter ? Math.max(1, Math.min(100, Number(quest.goal_trigger_pct || 80))) : 100;
-  const isComplete = isDailyMeter ? pct >= triggerPct : newCurrent >= total;
+  const isComplete = isDailyMeter ? newCurrent * 100 >= total * triggerPct : newCurrent >= total;
   let text;
   if (unit === "porcentagem") {
     text = `${newCurrent}/${total}%`;
@@ -1345,37 +1362,61 @@ function closeProgressModal() {
 async function saveQuestProgress(event) {
   event.preventDefault();
   if (!currentProgressQuest) return;
-  const quest = currentProgressQuest;
-  const total = Number(quest.goal_total || 0);
-  const current = Number(quest.goal_current || 0);
-  const unit = goalUnitFor(quest);
   const rawVal = $("#prog-input-value").value;
   const button = event.submitter || $("#progress-quest-form button[type=submit]");
 
   if (rawVal === "") return toast("Informe um valor para atualizar.");
   const inputVal = Number(rawVal);
-  if (isNaN(inputVal) || inputVal < 0) return toast("Informe um valor positivo válido.");
+  return persistProgress(currentProgressQuest, inputVal, button);
+}
 
-  let newCurrent = current;
-  if (unit === "porcentagem") {
-    newCurrent = inputVal;
-  } else {
-    newCurrent = current + inputVal;
+const savingProgress = new Set();
+
+async function addMeterShortcut(button) {
+  const { id, unit, amount } = button.dataset;
+  const quest = loadedQuests.find(q => String(q.id) === id);
+  if (!quest || quest.goal_type !== "medidor_diario" || quest.goal_unit !== unit) {
+    return toast("Medidor alterado. Atualize o painel.");
   }
+  return persistProgress(quest, Number(amount), button);
+}
 
-  if (newCurrent > total) {
-    return toast(`O progresso não pode ultrapassar o total de ${total}.`);
-  }
-
-  busy(button, true, "Salvando...");
+async function persistProgress(quest, amount, button) {
+  if (savingProgress.has(quest.id)) return;
+  const meter = quest.goal_type === "medidor_diario";
+  if (!Number.isFinite(amount) || amount < 0 || (meter && !amount)) return toast("Informe um valor positivo válido.");
+  const total = Number(quest.goal_total);
+  const target = goalUnitFor(quest) === "porcentagem" ? amount : Number(quest.goal_current || 0) + amount;
+  const shortcuts = button?.closest?.(".meter-shortcuts");
+  if (!shortcuts && target > total) return toast(`O progresso não pode ultrapassar o total de ${total}.`);
+  savingProgress.add(quest.id);
+  shortcuts?.querySelectorAll("button").forEach(b => { b.disabled = true; });
+  busy(button, true, shortcuts ? "…" : "Salvando...");
+  let saved = false;
   try {
     const previousHero = currentHero;
-    const result = await db.updateQuestProgress(quest.id, newCurrent);
-    closeProgressModal();
-    await Promise.all([loadQuests(), loadHero(), loadShop()]);
+    const result = meter
+      ? await db.addDailyMeterProgress(quest.id, amount, quest.goal_unit)
+      : await db.updateQuestProgress(quest.id, target);
+    saved = true;
+    if (currentProgressQuest?.id === quest.id) closeProgressModal();
+    if (currentQuestDetail?.id === quest.id) closeQuestDetails();
+    const newCurrent = Number(result.result?.goal_current ?? target);
+    if (meter && !result.result?.daily_synced) {
+      await loadQuests();
+    } else {
+      await Promise.all([loadQuests(), loadHero(), loadShop()]);
+    }
     const goldAwarded = Number(result.result?.gold_awarded || 0);
     const dailySyncedName = result.result?.daily_synced ? result.result?.daily_synced_name : null;
     if (result.result?.daily_synced && showLevelUp(previousHero, currentHero, dailySyncedName)) return;
+    if (meter) {
+      const added = Number(result.result.added);
+      if (!added) return toast("O medidor já atingiu 100% hoje.");
+      const suffix = goalUnitSuffix(quest.goal_unit);
+      const message = `+${added.toLocaleString("pt-BR")} ${suffix} · ${newCurrent.toLocaleString("pt-BR")}/${total.toLocaleString("pt-BR")} ${suffix}`;
+      return toast(dailySyncedName ? `${message} · Diária “${dailySyncedName}” concluída!` : message);
+    }
     if (goldAwarded > 0 && dailySyncedName) {
       toast(`Marco de progresso! +${goldAwarded} GOLD · Diária "${dailySyncedName}" concluída!`);
     } else if (goldAwarded > 0) {
@@ -1390,8 +1431,10 @@ async function saveQuestProgress(event) {
       toast("Progresso atualizado com sucesso!");
     }
   } catch (error) {
-    toast(error.message || "Erro ao salvar progresso.");
+    toast(saved ? "Progresso salvo. Atualize o painel para ver o total." : error.message || "Erro ao salvar progresso.");
   } finally {
+    savingProgress.delete(quest.id);
+    shortcuts?.querySelectorAll("button").forEach(b => { b.disabled = false; });
     busy(button, false);
   }
 }
@@ -1939,6 +1982,7 @@ function bind() {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     if (button.dataset.action === "complete") completeQuest(button.dataset.id, button);
+    else if (button.dataset.action === "meter-add") addMeterShortcut(button);
     else if (button.dataset.action === "failure") recordFailure(button);
     else if (button.dataset.action === "details") openQuestDetails(button.dataset.id);
     else if (button.dataset.action === "edit") openEditModal(button.dataset.id);
@@ -2018,7 +2062,7 @@ function bind() {
 
   document.body.onkeydown = (event) => {
     const card = event.target.closest?.(".quest-item[data-action='details']");
-    if (card && (event.key === "Enter" || event.key === " ")) {
+    if (card && event.target === card && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       openQuestDetails(card.dataset.id);
     }

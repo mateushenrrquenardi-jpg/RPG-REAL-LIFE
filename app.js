@@ -45,14 +45,6 @@ function busy(button, active, text = "Salvando...") {
   }
 }
 
-function safeLocalGet(key) {
-  try { return localStorage.getItem(key); } catch (_) { return null; }
-}
-
-function safeLocalSet(key, value) {
-  try { localStorage.setItem(key, value); } catch (_) { /* armazenamento opcional */ }
-}
-
 function isDayGoal(type) {
   return type === "protocolo" || type === "desafio";
 }
@@ -507,7 +499,10 @@ function routineHtml(quest) {
   const weeklyStatus = isTargetMet ? ' <span class="routine-meta-ok">✓ META</span>' : "";
   const weeksLabel = successfulWeeks === 1 ? "SEMANA DE SUCESSO" : "SEMANAS DE SUCESSO";
 
-  return `<div class="routine-card ${fixed ? "routine-fixed" : ""}"><div class="routine-top"><span class="routine-rank">${rankLabel}</span><span>${days}/${level.days} DIAS · ${pct}%</span></div><div class="routine-track" aria-label="Progresso da rotina"><div class="routine-fill" style="width:${pct}%"></div></div><div class="routine-bottom"><span>SEMANA: <strong>${weeklyCompleted}/${weeklyTarget} DIAS</strong>${weeklyStatus}</span><span><strong>${successfulWeeks}</strong> ${weeksLabel}</span></div></div>`;
+  const streak = Number(quest.avoidance?.streak || 0);
+  const sequence = avoids(quest) && quest.status !== "concluida"
+    ? `<div class="avoid-streak">${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} até ontem</div>` : "";
+  return `${sequence}<div class="routine-card ${fixed ? "routine-fixed" : ""}"><div class="routine-top"><span class="routine-rank">${rankLabel}</span><span>${days}/${level.days} DIAS · ${pct}%</span></div><div class="routine-track" aria-label="Progresso da rotina"><div class="routine-fill" style="width:${pct}%"></div></div><div class="routine-bottom"><span>SEMANA: <strong>${weeklyCompleted}/${weeklyTarget} DIAS</strong>${weeklyStatus}</span><span><strong>${successfulWeeks}</strong> ${weeksLabel}</span></div></div>`;
 }
 
 function questDescription(quest) {
@@ -540,7 +535,7 @@ function linkedDailyQuestName(quest) {
 
 function populateLinkedDailySelect(selectEl, selectedId = "") {
   if (!selectEl) return;
-  const dailies = loadedQuests.filter((q) => q.tipo === "diaria");
+  const dailies = loadedQuests.filter((q) => q.tipo === "diaria" && !avoids(q));
   const currentVal = selectedId ? String(selectedId) : "";
   selectEl.innerHTML = [
     '<option value="">Nenhuma (manual)</option>',
@@ -549,13 +544,48 @@ function populateLinkedDailySelect(selectEl, selectedId = "") {
   selectEl.value = dailies.some((d) => String(d.id) === currentVal) ? currentVal : "";
 }
 
+function avoids(quest) {
+  return quest.tipo === "diaria" && Boolean(quest.avoid_next_on);
+}
+
+function statusBadge(quest) {
+  if (quest.status === "concluida") return '<span class="badge badge-done">Concluída</span>';
+  if (!avoids(quest)) return '<span class="badge badge-pending">Pendente</span>';
+  return quest.avoidance?.failed
+    ? '<span class="badge badge-failure">Falha hoje</span>'
+    : '<span class="badge badge-done">Em controle</span>';
+}
+
+function primaryAction(quest, detail = false) {
+  const id = escapeHtml(quest.id);
+  if (quest.status === "concluida") return detail ? "" : '<button type="button" class="btn btn-complete" disabled>Feita</button>';
+  if (avoids(quest)) {
+    const state = quest.avoidance;
+    if (!state) return '<button class="btn" disabled>Atualize o painel</button>';
+    const label = state.failed ? "Desfazer falha" : "Registrar falha";
+    return `<button class="btn ${state.failed ? "btn-progress" : "btn-failure"}" type="button"
+      data-action="failure" data-id="${id}" data-day="${state.day_key}" data-failed="${!state.failed}">${label}</button>`;
+  }
+  const prefix = detail ? "detail-" : "";
+  const progress = quest.tipo === "principal" && quest.goal_type && quest.goal_total
+    ? `<button class="btn btn-progress" type="button" data-action="${prefix}progress" data-id="${id}">Progresso</button>` : "";
+  return progress + `<button class="btn btn-complete" type="button" data-action="${prefix}complete" data-id="${id}">${detail ? "Concluir quest" : "Concluir"}</button>`;
+}
+
 function questHtml(quest) {
   const done = quest.status === "concluida", daily = quest.tipo === "diaria", principal = quest.tipo === "principal";
   const hasGoal = principal && Boolean(quest.goal_type) && Boolean(quest.goal_total);
   const syncedDailyName = linkedDailyQuestName(quest);
   const label = principal ? "Principal" : daily ? "Diaria" : "Side";
   const style = principal ? "badge-main" : daily ? "badge-daily" : "";
-  return `<article class="quest-item ${done ? "done" : ""}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}"><div class="quest-main"><div class="quest-title">${escapeHtml(quest.nome)}</div><div class="quest-meta"><span class="badge ${style}">${label}</span><span class="badge">${escapeHtml(practiceName(quest) || "Sem atributo")}</span><span class="badge ${done ? "badge-done" : "badge-pending"}">${done ? "Concluida" : "Pendente"}</span>${syncedDailyName ? `<span class="badge badge-daily">⟳ Diária: ${escapeHtml(syncedDailyName)}</span>` : ""}</div>${daily ? routineHtml(quest) : hasGoal ? goalHtml(quest) : ""}</div><div class="quest-actions">${hasGoal && !done ? `<button class="btn btn-progress" type="button" data-action="progress" data-id="${quest.id}">Progresso</button>` : ""}<button class="btn btn-complete" type="button" data-action="complete" data-id="${quest.id}" ${done ? "disabled" : ""}>${done ? "Feita" : "Concluir"}</button><button class="btn btn-edit" type="button" data-action="edit" data-id="${quest.id}" aria-label="Editar quest" title="Editar quest"><span class="quest-action-icon quest-action-icon--edit" aria-hidden="true"></span></button><button class="btn btn-delete" type="button" data-action="delete" data-id="${quest.id}" aria-label="Remover quest" title="Cancelar quest"><span class="quest-action-icon quest-action-icon--cancel" aria-hidden="true"></span></button></div></article>`;
+  return `<article class="quest-item ${done ? "done" : quest.avoidance?.failed ? "failed" : ""}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}">
+    <div class="quest-main">
+    <div class="quest-title">${escapeHtml(quest.nome)}</div>
+    <div class="quest-meta"><span class="badge ${style}">${avoids(quest) ? (done ? "Evitar amanhã" : "Evitar") : label}</span><span class="badge">${escapeHtml(practiceName(quest) || "Sem atributo")}</span>${statusBadge(quest)}${syncedDailyName ? `<span class="badge badge-daily">⟳ Diária: ${escapeHtml(syncedDailyName)}</span>` : ""}</div>${daily ? routineHtml(quest) : hasGoal ? goalHtml(quest) : ""}</div>
+    <div class="quest-actions">${primaryAction(quest)}
+      <button class="btn btn-edit" type="button" data-action="edit" data-id="${quest.id}" aria-label="Editar quest" title="Editar quest"><span class="quest-action-icon quest-action-icon--edit" aria-hidden="true"></span></button>
+      <button class="btn btn-delete" type="button" data-action="delete" data-id="${quest.id}" aria-label="Remover quest" title="Cancelar quest"><span class="quest-action-icon quest-action-icon--cancel" aria-hidden="true"></span></button></div>
+  </article>`;
 }
 
 function closeQuestDetails() {
@@ -574,11 +604,18 @@ function openQuestDetails(id) {
   const syncedDailyName = linkedDailyQuestName(quest);
   $("#detail-quest-name").textContent = quest.nome;
   $("#detail-quest-description").textContent = questDescription(quest);
-  $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(practiceName(quest) || "Sem atributo") + '</span><span class="badge ' + (done ? "badge-done" : "badge-pending") + '">' + (done ? "CONCLUÍDA" : "ATIVA") + '</span>' + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
+  $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(practiceName(quest) || "Sem atributo") + '</span>' + statusBadge(quest) + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
   $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest) : hasGoal ? goalHtml(quest) : '<p class="quest-detail-empty">' + (done ? "Esta quest já foi concluída." : "Conclua esta quest quando a ação estiver finalizada.") + '</p>';
   $("#detail-quest-reward").innerHTML = '<span class="badge reward-price">' + escapeHtml(questRewardText(quest)) + '</span>' + (hasGoal ? '<span class="badge">MARCOS DE PROGRESSO: ATÉ +400 GOLD</span>' : "");
-  $("#detail-quest-primary-actions").innerHTML = done ? "" : (hasGoal ? '<button class="btn btn-progress" type="button" data-action="detail-progress" data-id="' + escapeHtml(quest.id) + '">Progresso</button>' : "") + '<button class="btn btn-complete" type="button" data-action="detail-complete" data-id="' + escapeHtml(quest.id) + '">Concluir quest</button>';
-  $("#btn-detail-edit").disabled = done;
+  $("#detail-quest-primary-actions").innerHTML = primaryAction(quest, true);
+  if (avoids(quest)) {
+    const info = done ? "Hoje já foi concluído. O modo Evitar começa amanhã."
+      : quest.avoidance?.failed ? "Você pode desfazer a falha até meia-noite."
+      : "Registre apenas a falha. Sem falha, o dia conta como sucesso à meia-noite em Manaus.";
+    $("#detail-quest-description").textContent = [quest.descricao, info].filter(Boolean).join(" · ");
+    if (quest.avoidance?.failed) $("#detail-quest-reward").textContent = "Sem recompensa hoje";
+  }
+  $("#btn-detail-edit").disabled = done && quest.tipo !== "diaria";
   $("#btn-detail-cancel").disabled = done;
   const modal = $("#quest-detail-modal");
   if (modal.showModal) modal.showModal();
@@ -610,18 +647,19 @@ function currentManausDayKey() {
   }
 }
 
+let panelDay = null;
+async function syncDay() {
+  const todayKey = currentManausDayKey();
+  if (panelDay !== todayKey) {
+    await db.resetDailies();
+    panelDay = todayKey;
+  }
+}
+
 async function loadQuests() {
   const userId = activeUserId;
-  // Reset automático das diárias e medidores diários quando o dia virar (America/Manaus)
-  const todayKey = currentManausDayKey();
-  const lastSeenDay = safeLocalGet("rpg_last_seen_day");
-  if (lastSeenDay !== todayKey) {
-    try {
-      await db.resetDailies();
-    } catch (_) { /* silencioso — não bloqueia o carregamento */ }
-    safeLocalSet("rpg_last_seen_day", todayKey);
-  }
-
+  await syncDay();
+  const todayKey = panelDay;
   let quests = await db.getQuests();
   const hasStaleMeter = quests.some((q) => q.goal_type === "medidor_diario" && q.status === "ativa" && q.goal_last_reset_on && q.goal_last_reset_on < todayKey);
   if (hasStaleMeter) {
@@ -640,7 +678,15 @@ async function loadQuests() {
   updateProtocolMode(quests);
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   const dailySummary = $("#daily-summary");
-  if (dailySummary) dailySummary.textContent = daily.length ? `${daily.filter((q) => q.status === "concluida").length}/${daily.length} concluidas hoje · ciclo semanal inicia domingo` : "Nenhuma diaria cadastrada ainda.";
+  if (dailySummary) {
+    const manual = daily.filter(q => !avoids(q) || q.status === "concluida");
+    const avoid = daily.length - manual.length;
+    const failures = daily.filter(q => q.avoidance?.failed).length;
+    dailySummary.textContent = daily.length ? [
+      manual.length && `${manual.filter(q => q.status === "concluida").length}/${manual.length} concluídas hoje`,
+      avoid && `${avoid - failures}/${avoid} em controle`, "Ciclo semanal começa domingo",
+    ].filter(Boolean).join(" · ") : "Nenhuma diária cadastrada ainda.";
+  }
   const dailyList = $("#daily-list");
   if (dailyList) dailyList.innerHTML = daily.length ? daily.map(questHtml).join("") : `<p class="state-text">Cadastre uma quest como diaria para ela aparecer aqui.</p>`;
   const questList = $("#quest-list");
@@ -649,6 +695,7 @@ async function loadQuests() {
 
 async function refresh() {
   try {
+    await syncDay();
     await loadHero();
     await Promise.all([loadQuests(), loadShop()]);
   } catch (error) {
@@ -656,7 +703,31 @@ async function refresh() {
   }
 }
 
+async function recordFailure(button) {
+  const { id, day, failed } = button.dataset;
+  const mark = failed === "true";
+  busy(button, true);
+  try {
+    await db.setDailyFailure(id, day, mark);
+    if (currentQuestDetail) closeQuestDetails();
+    await loadQuests();
+    toast(mark ? "Falha registrada. Você pode desfazer até meia-noite." : "Falha desfeita. Em controle novamente.");
+  } catch (error) {
+    toast(error.message);
+    if (currentQuestDetail) closeQuestDetails();
+    await refresh();
+  } finally {
+    busy(button, false);
+  }
+}
+
+function syncDailyMode(prefix) {
+  $(`#${prefix}-mode-field`).hidden = $(`#${prefix}-tipo`).value !== "diaria";
+  $(`#${prefix}-mode-field small`).hidden = $(`#${prefix}-mode`).value !== "avoid";
+}
+
 function syncWeeklyField() {
+  syncDailyMode("q");
   const isDaily = $("#q-tipo").value === "diaria";
   const field = $("#q-semanal-field");
   if (!field) return;
@@ -726,6 +797,7 @@ function syncGoalFields() {
 }
 
 function syncEditWeeklyField() {
+  syncDailyMode("edit-q");
   const isDaily = $("#edit-q-tipo").value === "diaria";
   const field = $("#edit-q-semanal-field");
   if (!field) return;
@@ -909,6 +981,7 @@ function openEditModal(id) {
   $("#edit-q-nome").value = quest.nome;
   $("#edit-q-descricao").value = quest.descricao || "";
   $("#edit-q-tipo").value = quest.tipo;
+  $("#edit-q-mode").value = avoids(quest) ? "avoid" : "do";
   $("#edit-q-practice-atrib").value = quest.practice_attribute || "";
   $("#edit-q-semanal").value = String(quest.weekly_target || 7);
 
@@ -1069,8 +1142,13 @@ async function saveQuestEdit(event) {
 
   busy(button, true, "Salvando...");
   try {
-    await db.updateQuest(id, { nome: name, tipo: type, atributo: atrib, weeklyTarget, goal, description, linkedDailyQuestId });
-    if (!$("#edit-q-practice-atrib").disabled) await db.setQuestPracticeAttribute(id, practiceAttribute);
+    if (type === "diaria") {
+      await db.saveDailyQuest(id, { name, description, weeklyTarget, attribute: atrib,
+        practice: practiceAttribute, avoid: $("#edit-q-mode").value === "avoid" });
+    } else {
+      await db.updateQuest(id, { nome: name, tipo: type, atributo: atrib, weeklyTarget, goal, description, linkedDailyQuestId });
+      if (!$("#edit-q-practice-atrib").disabled) await db.setQuestPracticeAttribute(id, practiceAttribute);
+    }
     closeEditModal();
     await loadQuests();
     toast("Quest atualizada.");
@@ -1439,8 +1517,14 @@ async function addQuest(event) {
   try {
     const practiceField = $("#q-practice-atrib");
     // O valor obrigatório legado não cria vínculo de prática para "Nenhum".
-    const created = await db.addQuest(name, type, practiceField.value || "forca", weeklyTarget, goal, description, linkedDailyQuestId);
-    if (!practiceField.disabled && practiceField.value) await db.setQuestPracticeAttribute(created.id, practiceField.value);
+    if (type === "diaria") {
+      await db.saveDailyQuest(null, { name, description, weeklyTarget, attribute: practiceField.value || "forca",
+        practice: practiceField.value, avoid: $("#q-mode").value === "avoid" });
+    } else {
+      const created = await db.addQuest(name, type, practiceField.value || "forca", weeklyTarget, goal, description, linkedDailyQuestId);
+      if (!practiceField.disabled && practiceField.value) await db.setQuestPracticeAttribute(created.id, practiceField.value);
+    }
+    $("#q-mode").value = "do";
     $("#q-nome").value = "";
     $("#q-descricao").value = "";
     $("#q-practice-atrib").value = "";
@@ -1711,6 +1795,9 @@ async function boot(session) {
   activeUserId = userId;
   root.setAttribute("data-starting", "");
   try {
+    panelDay = null;
+    await syncDay();
+    if (activeUserId !== userId) return;
     // O primeiro quadro do painel já deve ter a cor das missões atuais.
     const [, , avatar] = await Promise.all([
       loadHero(), loadQuests(), db.getAvatar().catch(() => null),
@@ -1800,6 +1887,17 @@ function initTheme() {
 
 function bind() {
   initTheme();
+  $("#q-mode").onchange = () => syncDailyMode("q");
+  $("#edit-q-mode").onchange = () => syncDailyMode("edit-q");
+  const checkDay = async () => {
+    if (document.hidden || !activeUserId || !panelDay || panelDay === currentManausDayKey()) return;
+    const before = currentHero;
+    if (currentQuestDetail) closeQuestDetails();
+    await refresh();
+    if (before && currentHero) showLevelUp(before, currentHero, "Fechamento das diárias");
+  };
+  document.addEventListener("visibilitychange", checkDay);
+  setInterval(checkDay, 30000);
   bindSystemDock();
   $("#auth-form").onsubmit = login;
   $("#btn-signup").onclick = (event) => {
@@ -1841,6 +1939,7 @@ function bind() {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     if (button.dataset.action === "complete") completeQuest(button.dataset.id, button);
+    else if (button.dataset.action === "failure") recordFailure(button);
     else if (button.dataset.action === "details") openQuestDetails(button.dataset.id);
     else if (button.dataset.action === "edit") openEditModal(button.dataset.id);
     else if (button.dataset.action === "delete") deleteQuest(button.dataset.id, button);

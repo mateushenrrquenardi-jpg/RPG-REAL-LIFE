@@ -118,14 +118,36 @@ const db = (() => {
 
   async function getQuests() {
     await requireUser();
-    const [{ data, error }, { data: routineState, error: stateError }] = await Promise.all([
+    const [{ data, error }, { data: routineState, error: stateError }, avoidance] = await Promise.all([
       client.from("quests").select("*").order("created_at", { ascending: true }),
       client.rpc("get_daily_routine_state"),
+      client.rpc("get_avoidance_state"),
     ]);
     throwOnError(error);
     throwOnError(stateError);
+    throwOnError(avoidance.error);
     const stateByQuest = new Map((routineState || []).map((state) => [state.quest_id, state]));
-    return data.map((quest) => ({ ...quest, routine: stateByQuest.get(quest.id) || null }));
+    const avoidByQuest = new Map(avoidance.data.map(state => [state.quest_id, state]));
+    return data.map(quest => ({
+      ...quest, routine: stateByQuest.get(quest.id) || null, avoidance: avoidByQuest.get(quest.id) || null,
+    }));
+  }
+
+  async function saveDailyQuest(id, { name, description, weeklyTarget, attribute, practice, avoid }) {
+    const { data, error } = await client.rpc("save_daily_quest", {
+      p_quest_id: id, p_nome: name, p_descricao: description || null,
+      p_weekly_target: weeklyTarget, p_atributo: attribute,
+      p_practice_attribute: practice || null, p_avoid: avoid,
+    });
+    throwOnError(error);
+    return data;
+  }
+
+  async function setDailyFailure(id, day, failed) {
+    const { error } = await client.rpc("set_daily_failure", {
+      p_quest_id: id, p_day: day, p_failed: failed,
+    });
+    throwOnError(error);
   }
 
   async function getHistorico(limit = null) {
@@ -313,6 +335,8 @@ const db = (() => {
   }
 
   async function exportAll() {
+    const failures = await client.from("daily_failures").select("quest_id,failed_on").order("failed_on");
+    throwOnError(failures.error);
     const [hero, quests, historico, goldHistory, customRewards, cleanDate, avatar, practiceAttributes] = await Promise.all([
       getHero(),
       getQuests(),
@@ -324,7 +348,7 @@ const db = (() => {
       getPracticeAttributes().catch(() => null),
     ]);
     const cleanDateLogs = await getCleanDateLogs().catch(() => []);
-    return { hero, quests, historico, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, practice_attributes: practiceAttributes, exportedAt: new Date().toISOString() };
+    return { hero, quests, historico, daily_failures: failures.data, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, practice_attributes: practiceAttributes, exportedAt: new Date().toISOString() };
   }
 
   async function getLifeGoals() {
@@ -367,7 +391,7 @@ const db = (() => {
   return {
     signUp, signIn, signOut, getSession, onAuthChange,
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
-    deleteQuest, resetDailies, resetAll, exportAll,
+    deleteQuest, saveDailyQuest, setDailyFailure, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
     getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, setAvatar,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,

@@ -24,6 +24,7 @@ function simulate(level) {
     loadedQuests = [{ id: "1", tipo: "diaria", nome: "Leitura" }];
     currentProgressQuest = { id: "2", goal_type: "livro", goal_total: 100 };
     const db = {
+      resetDailies: async () => {},
       completeQuest: async () => ({ hero: after }),
       updateQuestProgress: async () => ({ result: { daily_synced: true, daily_synced_name: "Leitura" } })
     };

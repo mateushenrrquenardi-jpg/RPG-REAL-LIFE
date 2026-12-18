@@ -906,6 +906,36 @@ textarea {
   opacity: 0.58;
 }
 
+.quest-item.failed {
+  border-color: rgba(255, 78, 95, .72);
+  background: linear-gradient(105deg, rgba(255, 50, 68, .12), transparent), var(--surface-2);
+  box-shadow: inset 3px 0 #ef4357;
+}
+
+.avoid-streak {
+  margin-top: 8px;
+  color: var(--muted);
+  font: 12px "Share Tech Mono", monospace;
+}
+
+.badge.badge-failure, .btn.btn-failure {
+  background: rgba(255, 68, 93, .1);
+  color: #ff8192;
+  border: 1px solid rgba(255, 68, 93, .5);
+}
+
+[data-theme="light"] .badge-failure, [data-theme="light"] .btn-failure {
+  color: #aa192f;
+}
+
+#daily-list [data-action="failure"] {
+  min-width: 0;
+  padding-inline: 6px;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.2;
+}
+
 .quest-item[role="button"] {
   cursor: pointer;
 }

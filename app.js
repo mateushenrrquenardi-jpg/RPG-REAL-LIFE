@@ -495,7 +495,7 @@ function goalHtml(quest) {
     ? `<span class="goal-threshold-mark" style="left:${triggerPct}%" title="Meta diária: ${triggerPct}%"></span>`
     : "";
   const dailyMetaLabel = isDailyMeter ? ` · ZERA TODO DIA` : "";
-  return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>${meterShortcuts(quest)}`;
+  return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>`;
 }
 
 function routineHtml(quest) {
@@ -621,7 +621,9 @@ function openQuestDetails(id) {
   $("#detail-quest-name").textContent = quest.nome;
   $("#detail-quest-description").textContent = questDescription(quest);
   $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(practiceName(quest) || "Sem atributo") + '</span>' + statusBadge(quest) + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
-  $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest) : hasGoal ? goalHtml(quest) : '<p class="quest-detail-empty">' + (done ? "Esta quest já foi concluída." : "Conclua esta quest quando a ação estiver finalizada.") + '</p>';
+  $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest)
+    : hasGoal ? goalHtml(quest) + meterShortcuts(quest)
+    : '<p class="quest-detail-empty">' + (done ? "Esta quest já foi concluída." : "Conclua esta quest quando a ação estiver finalizada.") + '</p>';
   $("#detail-quest-reward").innerHTML = '<span class="badge reward-price">' + escapeHtml(questRewardText(quest)) + '</span>' + (hasGoal ? '<span class="badge">MARCOS DE PROGRESSO: ATÉ +400 GOLD</span>' : "");
   $("#detail-quest-primary-actions").innerHTML = primaryAction(quest, true);
   if (avoids(quest)) {

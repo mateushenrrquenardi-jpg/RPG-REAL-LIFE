@@ -42,6 +42,28 @@ test("Evitar mostra a sequência e só permite falha ou desfazer no dia exibido"
   assert.doesNotMatch(paid, /Registrar falha/);
 });
 
+test("diárias de evitação ficam depois das concluídas, inclusive ao registrar ou desfazer falha", async () => {
+  const { ctx, nodes } = screen();
+  nodes["#daily-list"] = {};
+  nodes["#hero-mode"] = {};
+  ctx.document.documentElement = { toggleAttribute() {} };
+  const quests = [
+    avoid,
+    { ...daily, id: "q2", status: "concluida" },
+    { ...daily, id: "q3" },
+    { ...avoid, id: "q4", status: "concluida" },
+    { ...daily, id: "q5" },
+    { ...avoid, id: "q6" },
+  ];
+  ctx.db = { resetDailies: async () => {}, getQuests: async () => quests };
+  for (const failed of [false, true, false]) {
+    quests[0] = { ...avoid, avoidance: { ...avoid.avoidance, failed } };
+    await ctx.loadQuests();
+    const ids = [...nodes["#daily-list"].innerHTML.matchAll(/data-action="details" data-id="([^"]+)"/g)];
+    assert.deepEqual(ids.map(match => match[1]), ["q3", "q5", "q2", "q1", "q4", "q6"]);
+  }
+});
+
 test("só diárias de realização podem ser vinculadas a uma missão principal", () => {
   const { ctx } = screen();
   const select = {};

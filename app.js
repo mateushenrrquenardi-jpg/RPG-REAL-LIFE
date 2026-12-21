@@ -564,6 +564,11 @@ function avoids(quest) {
   return quest.tipo === "diaria" && Boolean(quest.avoid_next_on);
 }
 
+function dailySortGroup(quest) {
+  if (avoids(quest)) return 2;
+  return quest.status === "concluida" ? 1 : 0;
+}
+
 function statusBadge(quest) {
   if (quest.status === "concluida") return '<span class="badge badge-done">Concluída</span>';
   if (!avoids(quest)) return '<span class="badge badge-pending">Pendente</span>';
@@ -688,7 +693,9 @@ async function loadQuests() {
   }
 
   if (userId !== activeUserId) return;
-  const daily = quests.filter((q) => q.tipo === "diaria").sort((a, b) => Number(a.status === "concluida") - Number(b.status === "concluida"));
+  const daily = quests
+    .filter(q => q.tipo === "diaria")
+    .sort((a, b) => dailySortGroup(a) - dailySortGroup(b));
   const active = quests
     .filter((q) => q.tipo !== "diaria" && q.status === "ativa")
     .sort((a, b) => Number(b.goal_type === "medidor_diario") - Number(a.goal_type === "medidor_diario"));

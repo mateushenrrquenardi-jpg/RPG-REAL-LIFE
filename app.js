@@ -14,18 +14,6 @@ let currentQuestSuggestion = null;
 let currentQuestDetail = null;
 let lastDockScrollY = 0;
 
-function calcCleanDays(dateStr) {
-  if (!dateStr) return null;
-  const [y, m, d] = dateStr.split("-").map(Number);
-  if (!y || !m || !d) return null;
-  const start = new Date(y, m - 1, d);
-  start.setHours(0, 0, 0, 0);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const diffDays = Math.floor((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-  return Math.max(0, diffDays);
-}
-
 function toast(message) {
   const el = $("#toast");
   if (!el) return;
@@ -68,9 +56,8 @@ function setAppVisible(signedIn) {
 
 async function loadHero() {
   const userId = activeUserId;
-  const [hero, cleanDate, practiceAttributes] = await Promise.all([
+  const [hero, practiceAttributes] = await Promise.all([
     db.getHero(),
-    db.getCleanDate().catch(() => null),
     db.getPracticeAttributes().catch(() => null),
   ]);
   if (userId !== activeUserId) return;
@@ -81,10 +68,8 @@ async function loadHero() {
   if (expFill) expFill.style.width = `${Math.max(0, Math.min(100, Math.round((exp / need) * 100)))}%`;
   if (expVal) expVal.textContent = `${exp} / ${need}`;
 
-  const days = calcCleanDays(cleanDate);
-  const cleanBadge = days !== null ? ` • ${days === 1 ? "1 DIA LIMPO" : `${days} DIAS LIMPO`}` : "";
   const heroClass = $("#hero-class");
-  if (heroClass) heroClass.textContent = `// ${titleFor(hero.nivel).toUpperCase()} - NV.${hero.nivel}${cleanBadge}`;
+  if (heroClass) heroClass.textContent = `// ${titleFor(hero.nivel).toUpperCase()} - NV.${hero.nivel}`;
 
   const gold = Number(hero.gold != null ? hero.gold : 0);
   const heroGold = $("#hero-gold");
@@ -184,22 +169,21 @@ function profileMetric(label, value, detail = "") {
   return `<article class="profile-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</article>`;
 }
 
-function formatCleanDate(value) {
-  if (!value) return "Não registrado";
-  const date = new Date(`${value}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric" }).format(date);
-}
-
-function renderProfilePanel(hero, overview, history, goldHistory, cleanDate, cleanDateLogs) {
+function renderProfilePanel(hero, overview, history, goldHistory) {
   const summary = $("#profile-summary");
-  const cleanDays = calcCleanDays(cleanDate);
-  if (summary) summary.innerHTML = `<div class="profile-identity"><span class="system-label">// REGISTRO DE JORNADA</span><h1>NV. ${hero.nivel} · ${escapeHtml(titleFor(hero.nivel))}</h1><p>Seu estado atual, conquistas acumuladas e histórico de evolução.</p></div><div class="profile-metrics">${profileMetric("GOLD ATUAL", `${formatGold(hero.gold)} GOLD`, "Saldo disponível")}${profileMetric("GOLD RECEBIDO", `${formatGold(overview.gold_earned)} GOLD`, "Registrado no extrato")}${profileMetric("DIAS LIMPO", cleanDays == null ? "—" : cleanDays, cleanDays == null ? "Sem marco registrado" : `Desde ${formatCleanDate(cleanDate)}`)}${profileMetric("ATIVIDADES", overview.completed_activity_count, "Conclusões registradas")}${profileMetric("QUESTS FINALIZADAS", overview.completed_quest_count, "Metas encerradas")}${profileMetric("LIVROS LIDOS", overview.books_read, "Metas de leitura concluídas")}${profileMetric("CURSOS CONCLUÍDOS", overview.courses_completed, "Metas de curso concluídas")}${profileMetric("TREINOS CONCLUÍDOS", overview.workout_goals_completed || 0, "Metas mensais concluídas")}${profileMetric("COMPRAS PLANEJADAS", overview.purchase_goals_completed, "Metas de compra concluídas")}${profileMetric("PROTOCOLOS CONCLUÍDOS", overview.protocol_goals_completed || 0, "Desafios de dias concluídos")}</div>`;
-  const cleanStatus = $("#profile-clean-status");
-  if (cleanStatus) cleanStatus.textContent = cleanDays == null ? "Nenhum marco registrado. Escolha a data em que o contador deve começar." : `${cleanDays === 1 ? "1 dia limpo" : `${cleanDays} dias limpo`} desde ${formatCleanDate(cleanDate)}.`;
-  const cleanInput = $("#profile-clean-date-input");
-  if (cleanInput) cleanInput.value = cleanDate || new Date().toISOString().slice(0, 10);
-  const cleanHistory = $("#clean-date-history");
-  if (cleanHistory) cleanHistory.innerHTML = cleanDateLogs.length ? cleanDateLogs.slice(0, 20).map((item) => `<article class="history-item profile-timeline-item"><div class="history-title">Novo marco: ${escapeHtml(formatCleanDate(item.clean_date))}</div><div class="history-meta"><span class="badge">DIAS LIMPO</span>${item.previous_clean_date ? `<span class="badge">Anterior: ${escapeHtml(formatCleanDate(item.previous_clean_date))}</span>` : ""}<span class="badge">Registrado: ${escapeHtml(formatDate(item.created_at))}</span></div></article>`).join("") : `<p class="state-text">Os próximos marcos registrados aparecerão aqui.</p>`;
+  if (summary) summary.innerHTML = `
+    <div class="profile-identity"><span class="system-label">// REGISTRO DE JORNADA</span><h1>NV. ${hero.nivel} · ${escapeHtml(titleFor(hero.nivel))}</h1><p>Seu estado atual, conquistas acumuladas e histórico de evolução.</p></div>
+    <div class="profile-metrics">
+      ${profileMetric("GOLD ATUAL", `${formatGold(hero.gold)} GOLD`, "Saldo disponível")}
+      ${profileMetric("GOLD RECEBIDO", `${formatGold(overview.gold_earned)} GOLD`, "Registrado no extrato")}
+      ${profileMetric("ATIVIDADES", overview.completed_activity_count, "Conclusões registradas")}
+      ${profileMetric("QUESTS FINALIZADAS", overview.completed_quest_count, "Metas encerradas")}
+      ${profileMetric("LIVROS LIDOS", overview.books_read, "Metas de leitura concluídas")}
+      ${profileMetric("CURSOS CONCLUÍDOS", overview.courses_completed, "Metas de curso concluídas")}
+      ${profileMetric("TREINOS CONCLUÍDOS", overview.workout_goals_completed || 0, "Metas mensais concluídas")}
+      ${profileMetric("COMPRAS PLANEJADAS", overview.purchase_goals_completed, "Metas de compra concluídas")}
+      ${profileMetric("PROTOCOLOS CONCLUÍDOS", overview.protocol_goals_completed || 0, "Desafios de dias concluídos")}
+    </div>`;
   const timeline = [...history.map((item) => ({ date: item.created_at, title: item.acao, type: "Atividade", detail: `+${item.exp_ganho} EXP` })), ...goldHistory.map((item) => ({ date: item.created_at, title: item.description || item.origin || "Movimentação GOLD", type: item.transaction_type === "debit" ? "Resgate" : "GOLD", detail: `${item.transaction_type === "debit" ? "-" : "+"}${formatGold(item.amount)} GOLD · saldo ${formatGold(item.balance_after)}` }))].sort((a, b) => new Date(b.date) - new Date(a.date));
   const timelineEl = $("#profile-timeline");
   if (timelineEl) timelineEl.innerHTML = timeline.length ? timeline.slice(0, 12).map((item) => `<article class="history-item profile-timeline-item"><div class="history-title">${escapeHtml(item.title)}</div><div class="history-meta"><span class="badge">${escapeHtml(item.type)}</span><span class="badge">${escapeHtml(item.detail)}</span><span class="badge">${escapeHtml(formatDate(item.date))}</span></div></article>`).join("") : `<p class="state-text">Sua linha do tempo aparecerá quando concluir a primeira atividade.</p>`;
@@ -359,8 +343,10 @@ async function openProfilePanel() {
   if (summary) summary.innerHTML = `<p class="state-text">Carregando dados do herói...</p>`;
   if (timeline) timeline.innerHTML = `<p class="state-text">Carregando histórico...</p>`;
   try {
-    const [hero, overview, history, goldHistory, cleanDate, cleanDateLogs] = await Promise.all([db.getHero(), db.getHeroOverview(), db.getHistorico(12), db.getGoldHistory(12), db.getCleanDate(), db.getCleanDateLogs()]);
-    renderProfilePanel(hero, overview, history, goldHistory, cleanDate, cleanDateLogs);
+    const [hero, overview, history, goldHistory] = await Promise.all([
+      db.getHero(), db.getHeroOverview(), db.getHistorico(12), db.getGoldHistory(12),
+    ]);
+    renderProfilePanel(hero, overview, history, goldHistory);
   } catch (error) { toast(error.message || "Não foi possível carregar o painel do herói."); }
 }
 
@@ -1927,24 +1913,6 @@ async function boot(session) {
   }
 }
 
-async function saveCleanDate(event) {
-  event.preventDefault();
-  const dateVal = $("#profile-clean-date-input").value;
-  if (!dateVal) return toast("Selecione uma data.");
-  const button = event.submitter || $("#profile-clean-date-form button[type=submit]");
-  busy(button, true);
-  try {
-    const result = await db.setCleanDate(dateVal);
-    await loadHero();
-    await openProfilePanel();
-    toast(result.changed ? "Novo marco de dias limpo registrado." : "Esta já é a data ativa do contador.");
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    busy(button, false);
-  }
-}
-
 const CYBER_THEME_ICONS = {
   light: '<svg class="cyber-theme-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="3.2" stroke-width="1.4"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><line x1="8" y1="1" x2="8" y2="3.2" stroke-width="1.4" stroke-linecap="round"/><line x1="8" y1="12.8" x2="8" y2="15" stroke-width="1.4" stroke-linecap="round"/><line x1="1" y1="8" x2="3.2" y2="8" stroke-width="1.4" stroke-linecap="round"/><line x1="12.8" y1="8" x2="15" y2="8" stroke-width="1.4" stroke-linecap="round"/><line x1="3" y1="3" x2="4.5" y2="4.5" stroke-width="1.2" stroke-linecap="round"/><line x1="11.5" y1="11.5" x2="13" y2="13" stroke-width="1.2" stroke-linecap="round"/><line x1="3" y1="13" x2="4.5" y2="11.5" stroke-width="1.2" stroke-linecap="round"/><line x1="11.5" y1="4.5" x2="13" y2="3" stroke-width="1.2" stroke-linecap="round"/></svg>',
   dark: '<svg class="cyber-theme-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"><path d="M13.2 9.5A5.8 5.8 0 1 1 6.5 2.8a4.8 4.8 0 0 0 6.7 6.7z" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="8" r="1.2" fill="currentColor"/><line x1="10.5" y1="2.5" x2="14" y2="2.5" stroke-width="1.2" stroke-linecap="round"/><line x1="12" y1="4.5" x2="14.5" y2="4.5" stroke-width="1" stroke-linecap="round"/></svg>'
@@ -2155,7 +2123,6 @@ function bind() {
 
   $("#btn-export").onclick = exportData;
   $("#btn-reset-data").onclick = resetData;
-  $("#profile-clean-date-form").onsubmit = saveCleanDate;
   $("#btn-toggle-log").onclick = () => {
     const logSection = $("#config-log-section");
     const isHidden = logSection.style.display === "none";

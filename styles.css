@@ -1786,6 +1786,10 @@ textarea {
 }
 
 @media (max-width: 619px) {
+  .profile-metrics > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
   #app-screen {
     padding-bottom: calc(108px + env(safe-area-inset-bottom));
   }
@@ -1844,7 +1848,7 @@ textarea {
   }
 
   .profile-metrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .profile-attributes-grid {

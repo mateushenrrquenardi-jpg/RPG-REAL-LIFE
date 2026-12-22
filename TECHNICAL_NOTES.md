@@ -1,5 +1,7 @@
 # Notas técnicas
 
+- Aplique `supabase/20261221_practice_settings.sql` após `20261217_daily_avoidance.sql`. A migração preserva os saldos. Ganhos por conclusão são definidos por conta em Configurações → Editar atributos. O editor compara o estado atual com o recebido na abertura antes de salvar. Execute `test/practice-settings.sql` em banco de teste com um perfil, incluindo o rollback.
+
 - `js/rules.js` concentra regras determinísticas que possuem testes nativos do Node.
 - Aplique `supabase/20261217_meter_shortcuts.sql` após `20261217_daily_avoidance.sql`. Os atalhos e a entrada manual dos medidores passam o incremento na unidade cadastrada. O banco soma ao valor atual e chama a regra existente de progresso. Teste de integração com reversão em `test/meter-shortcuts.sql` para banco de perfil único.
 - O navegador lê dados diretamente apenas quando permitido; escritas sensíveis usam RPCs com `security definer`, escopo de `auth.uid()` e validação de domínio.

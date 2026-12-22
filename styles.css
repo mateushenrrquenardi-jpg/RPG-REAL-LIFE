@@ -1616,11 +1616,26 @@ textarea {
   transform: translateY(-1px);
 }
 
+.btn-config-practice,
 .btn-config-avatar {
   background: rgba(var(--accent-rgb), 0.12);
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   color: var(--cyan);
 }
+
+.practice-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, min(24%, 94px));
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.practice-editor strong { color: var(--cyan); font-size: 12px; text-transform: uppercase; }
+.practice-editor strong:not(:first-child) { text-align: center; }
+.practice-editor input { min-width: 0; padding: 0 2px; text-align: center; font-size: 16px; }
+#practice-form p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+#practice-form #practice-error { color: var(--pink); }
+#practice-error:empty { display: none; }
 
 .btn-config-log {
   background: rgba(141, 240, 143, 0.12);

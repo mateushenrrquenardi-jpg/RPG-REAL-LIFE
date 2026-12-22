@@ -7,6 +7,8 @@ let loadedQuests = [];
 let pendingAvatarData = null;
 let currentProgressQuest = null;
 let currentHero = null;
+const practiceNames = { forca: "Força", magia: "Magia", inteligencia: "Inteligência", carisma: "Carisma", masculinidade: "Masculinidade" };
+let practiceGains = {};
 let activeUserId = null;
 let currentQuestSuggestion = null;
 let currentQuestDetail = null;
@@ -90,21 +92,75 @@ async function loadHero() {
   const shopGold = $("#shop-gold");
   if (shopGold) shopGold.textContent = gold;
 
+  renderPractice(practiceAttributes);
+  updateLifeDesignAccess();
+}
+
+function renderPractice(practiceAttributes) {
   const practice = practiceAttributes || {};
+  practiceGains = practice.gains || {};
   $(".practice-attributes").hidden = !practiceAttributes;
   for (const selector of ["#q-practice-atrib", "#edit-q-practice-atrib"]) {
     $(selector).disabled = !practiceAttributes;
     $(selector).closest("label").hidden = !practiceAttributes;
   }
-  ["forca", "magia", "inteligencia", "carisma"].forEach((attribute) => {
+  Object.keys(practiceNames).forEach((attribute) => {
     const value = Math.max(0, Math.min(100, Number(practice[attribute] || 0)));
     const valueEl = $(`#practice-${attribute}-value`);
     const fillEl = $(`#practice-${attribute}-fill`);
     if (valueEl) valueEl.textContent = value;
     if (fillEl) fillEl.style.width = `${value}%`;
   });
+}
 
-  updateLifeDesignAccess();
+async function openPracticeEditor() {
+  const button = $("#btn-edit-practice");
+  const userId = activeUserId;
+  busy(button, true, "Carregando...");
+  try {
+    const before = await db.getPracticeAttributes();
+    if (userId !== activeUserId) return;
+    renderPractice(before);
+    const modal = $("#practice-modal");
+    const form = $("#practice-form");
+    $("#practice-error").textContent = "";
+    $("#practice-fields").innerHTML = Object.entries(practiceNames).map(([key, name]) => `
+      <span>${name}</span>
+      <input aria-label="Saldo de ${name}" name="${key}" type="number" inputmode="numeric" min="0" max="100" required value="${Number(before[key])}">
+      <input aria-label="Ganho de ${name}" name="gain_${key}" type="number" inputmode="numeric" min="1" max="100" required value="${Number(before.gains[key])}">
+    `).join("");
+    form.onsubmit = (event) => savePracticeEditor(event, before, userId);
+    modal.showModal();
+  } catch (error) {
+    toast(error.message || "Não foi possível carregar os atributos.");
+  } finally {
+    busy(button, false);
+  }
+}
+
+async function savePracticeEditor(event, before, userId) {
+  const form = event.currentTarget;
+  const modal = $("#practice-modal");
+  event.preventDefault();
+  if (userId !== activeUserId) return modal.close();
+  const values = {}, gains = {};
+  for (const key of Object.keys(practiceNames)) {
+    values[key] = form.elements[key].valueAsNumber;
+    gains[key] = form.elements["gain_" + key].valueAsNumber;
+  }
+  const submit = form.querySelector("button[type=submit]");
+  busy(submit, true);
+  try {
+    const saved = await db.savePracticeSettings(before, values, gains);
+    if (userId !== activeUserId) return;
+    renderPractice(saved);
+    modal.close();
+    toast("Atributos atualizados.");
+  } catch (error) {
+    $("#practice-error").textContent = error.message || "Não foi possível salvar os atributos.";
+  } finally {
+    busy(submit, false);
+  }
 }
 
 function renderAvatar(avatar) {
@@ -533,14 +589,14 @@ function questTypeLabel(quest) {
 }
 
 function practiceName(quest) {
-  const names = { forca: "Força", magia: "Magia", inteligencia: "Inteligência", carisma: "Carisma" };
-  return names[quest.practice_attribute] || "";
+  return practiceNames[quest.practice_attribute] || "";
 }
 
 function questRewardText(quest) {
   const reward = quest.tipo === "principal" ? "+30 EXP" : quest.tipo === "diaria" ? "+10 EXP · +7 GOLD" : "+10 EXP · +3 GOLD";
   const name = practiceName(quest);
-  return name ? reward + " · +5 " + name : reward;
+  const gain = practiceGains[quest.practice_attribute];
+  return name && gain ? reward + " · +" + gain + " " + name : reward;
 }
 
 function linkedDailyQuestName(quest) {
@@ -1568,12 +1624,13 @@ async function addQuest(event) {
   busy(button, true);
   try {
     const practiceField = $("#q-practice-atrib");
-    // O valor obrigatório legado não cria vínculo de prática para "Nenhum".
+    // O campo legado de XP só aceita os quatro atributos originais.
+    const legacyAttribute = practiceField.value === "masculinidade" ? "forca" : practiceField.value || "forca";
     if (type === "diaria") {
-      await db.saveDailyQuest(null, { name, description, weeklyTarget, attribute: practiceField.value || "forca",
+      await db.saveDailyQuest(null, { name, description, weeklyTarget, attribute: legacyAttribute,
         practice: practiceField.value, avoid: $("#q-mode").value === "avoid" });
     } else {
-      const created = await db.addQuest(name, type, practiceField.value || "forca", weeklyTarget, goal, description, linkedDailyQuestId);
+      const created = await db.addQuest(name, type, legacyAttribute, weeklyTarget, goal, description, linkedDailyQuestId);
       if (!practiceField.disabled && practiceField.value) await db.setQuestPracticeAttribute(created.id, practiceField.value);
     }
     $("#q-mode").value = "do";
@@ -2077,6 +2134,8 @@ function bind() {
     }
   };
 
+  $("#btn-edit-practice").onclick = openPracticeEditor;
+  $("#btn-close-practice").onclick = () => $("#practice-modal").close();
   $("#btn-change-avatar").onclick = openAvatarModal;
   $("#btn-close-avatar-modal").onclick = closeAvatarModal;
   $("#btn-select-avatar-file").onclick = () => $("#avatar-file-input").click();

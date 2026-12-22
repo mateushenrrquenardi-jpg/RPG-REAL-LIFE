@@ -187,6 +187,14 @@ const db = (() => {
     return data;
   }
 
+  async function savePracticeSettings(before, values, gains) {
+    const { data, error } = await client.rpc("save_practice_settings", {
+      p_before: before, p_values: values, p_gains: gains,
+    });
+    throwOnError(error);
+    return data;
+  }
+
   async function setQuestPracticeAttribute(id, practiceAttribute) {
     const { data, error } = await client.rpc("set_quest_practice_attribute", {
       p_quest_id: id,
@@ -398,7 +406,7 @@ const db = (() => {
 
   return {
     signUp, signIn, signOut, getSession, onAuthChange,
-    getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
+    getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, savePracticeSettings, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
     getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, setAvatar,

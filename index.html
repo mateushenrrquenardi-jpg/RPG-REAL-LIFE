@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261217-medidores">
+  <link rel="stylesheet" href="styles.css?v=20261221-atributos">
   <script>
     (function() {
       try {
@@ -125,6 +125,7 @@
         <div class="practice-attribute"><div><span>Magia</span><strong id="practice-magia-value">0</strong></div><div class="practice-track"><i id="practice-magia-fill"></i></div></div>
         <div class="practice-attribute"><div><span>Inteligência</span><strong id="practice-inteligencia-value">0</strong></div><div class="practice-track"><i id="practice-inteligencia-fill"></i></div></div>
         <div class="practice-attribute"><div><span>Carisma</span><strong id="practice-carisma-value">0</strong></div><div class="practice-track"><i id="practice-carisma-fill"></i></div></div>
+        <div class="practice-attribute"><div><span>Masculinidade</span><strong id="practice-masculinidade-value">0</strong></div><div class="practice-track"><i id="practice-masculinidade-fill"></i></div></div>
       </section>
       <p class="hero-panel-hint">Abrir painel completo do herói →</p>
     </section>
@@ -192,6 +193,7 @@
                 <option value="magia">Magia</option>
                 <option value="inteligencia">Inteligência</option>
                 <option value="carisma">Carisma</option>
+                <option value="masculinidade">Masculinidade</option>
               </select>
             </label>
             <label id="q-mode-field" class="field" hidden>
@@ -517,6 +519,9 @@
           <button id="btn-change-avatar" class="btn btn-config btn-config-avatar" type="button">
             🖼️ Alterar Foto de Perfil
           </button>
+          <button id="btn-edit-practice" class="btn btn-config btn-config-practice" type="button" aria-haspopup="dialog">
+            ✎ Editar atributos
+          </button>
           <button id="btn-toggle-log" class="btn btn-config btn-config-log" type="button">
             📜 Ver Log de batalhas
           </button>
@@ -650,6 +655,25 @@
     </div>
   </dialog>
 
+  <dialog id="practice-modal" class="modal-dialog" aria-labelledby="practice-title">
+    <div class="modal-content panel">
+      <div class="panel-header">
+        <h2 id="practice-title">Editar atributos</h2>
+        <button id="btn-close-practice" class="btn btn-delete modal-close-btn" type="button" aria-label="Fechar">X</button>
+      </div>
+      <form id="practice-form" class="quest-form">
+        <p>Ajuste o saldo atual de cada barra e quantos pontos você ganha por conclusão em todas as missões vinculadas.</p>
+        <div class="practice-editor">
+          <strong>Atributo</strong><strong>Saldo</strong><strong>Ganho</strong>
+        </div>
+        <div id="practice-fields" class="practice-editor"></div>
+        <p>Saldo de 0 a 100. Ganho de 1 a 100. O novo ganho vale a partir da próxima conclusão.</p>
+        <p id="practice-error" role="alert"></p>
+        <button class="btn btn-secondary" type="submit">Salvar atributos</button>
+      </form>
+    </div>
+  </dialog>
+
   <dialog id="edit-quest-modal" class="modal-dialog">
     <div class="modal-content panel">
       <div class="panel-header">
@@ -686,6 +710,7 @@
               <option value="magia">Magia</option>
               <option value="inteligencia">Inteligência</option>
               <option value="carisma">Carisma</option>
+              <option value="masculinidade">Masculinidade</option>
             </select>
           </label>
           <label id="edit-q-mode-field" class="field" hidden>
@@ -985,7 +1010,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261217-medidores"></script>
-  <script src="app.js?v=20261221-diarias"></script>
+  <script src="db.js?v=20261221-atributos"></script>
+  <script src="app.js?v=20261221-atributos"></script>
 </body>
 </html>

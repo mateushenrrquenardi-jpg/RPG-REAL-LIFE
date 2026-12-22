@@ -5,6 +5,7 @@ const titleFor = (level) => TITLES.reduce((current, [minimum, title]) => Number(
 const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 let loadedQuests = [];
 let pendingAvatarData = null;
+let avatarSelection = 0;
 let currentProgressQuest = null;
 let currentHero = null;
 const practiceNames = { forca: "Força", magia: "Magia", inteligencia: "Inteligência", carisma: "Carisma", masculinidade: "Masculinidade" };
@@ -1495,10 +1496,20 @@ function processImageFile(file) {
     if (!file.type.startsWith("image/")) {
       return reject(new Error("Por favor, selecione um arquivo de imagem valido."));
     }
+    const isGif = file.type === "image/gif";
+    // O banco limita a URL inteira a 512 KiB, incluindo o prefixo e o Base64.
+    if (isGif && 22 + 4 * Math.ceil(file.size / 3) > 524288) {
+      return reject(new Error("GIF muito grande. Escolha um GIF de até 383 KB ou use um link direto."));
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
+      const src = e.target.result;
+      if (isGif && !/^data:image\/gif;base64,R0lGOD[dl]h/.test(src)) {
+        return reject(new Error("Arquivo GIF inválido."));
+      }
       const img = new Image();
       img.onload = () => {
+        if (isGif) return resolve(src);
         const canvas = document.createElement("canvas");
         const maxDim = 320;
         let w = img.width, h = img.height;
@@ -1515,15 +1526,21 @@ function processImageFile(file) {
         resolve(dataUrl);
       };
       img.onerror = () => reject(new Error("Erro ao processar imagem."));
-      img.src = e.target.result;
+      img.src = src;
     };
     reader.onerror = () => reject(new Error("Erro ao ler arquivo."));
     reader.readAsDataURL(file);
   });
 }
 
-function openAvatarModal() {
+async function openAvatarModal() {
+  avatarSelection++;
+  const userId = activeUserId;
   pendingAvatarData = null;
+  const originalButton = $("#btn-original-avatar");
+  originalButton.hidden = true;
+  originalButton.onclick = null;
+  $("#avatar-status").textContent = "GIF animado de até 383 KB ou foto estática.";
   const currentSrc = $("#hero-avatar") ? $("#hero-avatar").src : "assets/avatar-placeholder.svg?v=20260921-1";
   $("#avatar-modal-preview").src = currentSrc;
   $("#avatar-url-input").value = "";
@@ -1531,6 +1548,14 @@ function openAvatarModal() {
   const modal = $("#avatar-modal");
   if (modal.showModal) modal.showModal();
   else modal.setAttribute("open", "");
+  const original = await db.getOriginalAvatar().catch(() => null);
+  if (!original || userId !== activeUserId || !modal.open) return;
+  originalButton.hidden = false;
+  originalButton.onclick = () => {
+    avatarSelection++;
+    $("#avatar-file-input").value = "";
+    previewAvatar(original, "Foto original selecionada. Toque em Salvar Foto para restaurar.");
+  };
 }
 
 function closeAvatarModal() {
@@ -1539,26 +1564,37 @@ function closeAvatarModal() {
   else modal.removeAttribute("open");
 }
 
+function previewAvatar(src, message) {
+  pendingAvatarData = src;
+  $("#avatar-modal-preview").src = src || $("#hero-avatar").src;
+  $("#avatar-url-input").value = "";
+  $("#avatar-status").textContent = message;
+}
+
 async function handleAvatarFileSelect(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
+  const selection = ++avatarSelection;
+  previewAvatar(null, "Carregando imagem...");
   try {
     const dataUrl = await processImageFile(file);
-    pendingAvatarData = dataUrl;
-    $("#avatar-modal-preview").src = dataUrl;
-    $("#avatar-url-input").value = "";
-    toast("Imagem carregada. Clique em Salvar Foto.");
+    if (selection !== avatarSelection) return;
+    previewAvatar(dataUrl, "Prévia pronta. Toque em Salvar Foto para confirmar.");
   } catch (error) {
-    toast(error.message);
+    if (selection === avatarSelection) $("#avatar-status").textContent = error.message;
   }
 }
 
 async function saveAvatar() {
   const urlVal = $("#avatar-url-input").value.trim();
   const finalAvatar = urlVal || pendingAvatarData;
-  if (!finalAvatar) return toast("Escolha uma imagem ou informe um link.");
+  if (!finalAvatar) {
+    $("#avatar-status").textContent = "Escolha uma imagem ou informe um link.";
+    return;
+  }
   if (urlVal && (!/^https?:\/\//i.test(urlVal) || !$("#avatar-url-input").checkValidity() || urlVal.length > 4096)) {
-    return toast("Informe um link de imagem válido com http ou https.");
+    $("#avatar-status").textContent = "Informe um link de imagem válido com http ou https.";
+    return;
   }
   const button = $("#btn-save-avatar");
   busy(button, true, "Salvando...");
@@ -1568,7 +1604,7 @@ async function saveAvatar() {
     closeAvatarModal();
     toast("Foto de perfil atualizada!");
   } catch (error) {
-    toast(error.message || "Erro ao salvar foto.");
+    $("#avatar-status").textContent = error.message || "Erro ao salvar foto.";
   } finally {
     busy(button, false);
   }
@@ -2109,11 +2145,12 @@ function bind() {
   $("#btn-select-avatar-file").onclick = () => $("#avatar-file-input").click();
   $("#avatar-file-input").onchange = handleAvatarFileSelect;
   $("#avatar-url-input").oninput = () => {
+    avatarSelection++;
     const url = $("#avatar-url-input").value.trim();
-    if (url) {
-      pendingAvatarData = null;
-      $("#avatar-modal-preview").src = url;
-    }
+    pendingAvatarData = null;
+    $("#avatar-file-input").value = "";
+    $("#avatar-modal-preview").src = url || $("#hero-avatar").src;
+    $("#avatar-status").textContent = url ? "Confira a prévia antes de salvar." : "";
   };
   $("#btn-save-avatar").onclick = saveAvatar;
   $("#btn-reset-avatar-default").onclick = resetAvatarDefault;

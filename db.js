@@ -342,6 +342,14 @@ const db = (() => {
     return data.avatar;
   }
 
+  async function getOriginalAvatar() {
+    const user = await requireUser();
+    const { data, error } = await client.from("hero_avatars")
+      .select("original_avatar").eq("user_id", user.id).maybeSingle();
+    throwOnError(error);
+    return data?.original_avatar || null;
+  }
+
   async function setAvatar(avatarUrlOrBase64) {
     const user = await requireUser();
     const { error } = await client.rpc("save_hero_avatar", { p_avatar: avatarUrlOrBase64 || null });
@@ -409,7 +417,7 @@ const db = (() => {
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, savePracticeSettings, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
-    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, setAvatar,
+    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,
   };
 })();

@@ -38,7 +38,15 @@
 }
 .app-shell.in-battle > :is(.tabs, .hero-panel) { display:none; }
 #tab-boss { margin: 0 auto; width: min(100%, 580px); padding-bottom: 104px; }
-#tab-boss.standalone { padding:16px 12px 32px; }
+#btn-dock-boss:disabled { cursor:default; opacity:.68; }
+#hero-vitals[hidden], #boss-defense[hidden] { display:none; }
+#hero-vitals { margin-bottom:10px; }
+#hero-vitals .xp-row, #hero-hp-value, #boss-life { color:#ff627b; }
+#hero-hp-fill { background:linear-gradient(90deg,#b40231,#ff627b); box-shadow:0 0 10px #ff345460; }
+#boss-defense summary { margin-top:12px; cursor:pointer; font-weight:bold; }
+#boss-defense h3 { margin:0; }
+#boss-life { font:14px "Share Tech Mono",monospace; }
+#level-up-unlock { color:var(--cyan); font-weight:bold; }
 #tab-boss > *, #tab-boss .boss-row > * { min-width: 0; }
 #tab-boss h3 { font-size: 17px; margin: 0 0 10px; text-transform: uppercase; }
 .boss-row { display:flex; justify-content:space-between; gap:8px; align-items:center; }

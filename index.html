@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20261221-perfil">
-  <link rel="stylesheet" href="boss.css?v=20261225-1">
+  <link rel="stylesheet" href="boss.css?v=20261225-31">
   <script>
     (function() {
       try {
@@ -109,6 +109,10 @@
         </div>
       </div>
 
+      <div id="hero-vitals" class="xp-block" hidden>
+        <div class="xp-row"><span>HP</span><strong id="hero-hp-value"></strong></div>
+        <div class="xp-track"><div id="hero-hp-fill" class="xp-fill"></div></div>
+      </div>
       <div class="xp-block">
         <div class="xp-row">
           <span>EXP</span>
@@ -563,6 +567,16 @@
           <div class="boss-row boss-reward"><span id="boss-deadline"></span><strong id="boss-gold"></strong></div>
         </div>
       </article>
+      <section class="panel" id="boss-defense" hidden>
+        <div class="boss-row"><h3>Sobrevivência</h3><strong id="boss-life"></strong></div>
+        <p class="boss-note">À meia-noite de Manaus, o Boss ataca conforme as diárias cumpridas. Folgas permitidas pela meta semanal ficam de fora.</p>
+        <details>
+          <summary>Como reduzir o dano</summary>
+          <p class="boss-note">Com 100% você evita o ataque. A partir de 80% perde 10 HP, de 60% perde 20 e de 40% perde 30. Abaixo disso, perde 40 HP. Cada falha em Evitar custa mais 10 HP.</p>
+          <p class="boss-note">Se escapar no sábado, o Boss tira até 30% do seu HP máximo. Com zero HP, a luta acaba. Domingo você recupera toda a vida. XP e Gold ficam com você.</p>
+        </details>
+        <div id="boss-attacks"></div>
+      </section>
       <section class="panel" id="boss-info" hidden>
         <h3>Como causar dano</h3>
         <div id="boss-rules"></div>
@@ -588,11 +602,11 @@
         <span class="dock-home-symbol" aria-hidden="true">⌂</span>
         <span>HOME</span>
       </button>
-      <button id="btn-dock-boss" class="dock-module" type="button" aria-label="Abrir Boss semanal">
+      <button id="btn-dock-boss" class="dock-module" type="button" disabled aria-label="Boss bloqueado até o nível 15">
         <svg width="25" height="22" viewBox="0 0 24 20" aria-hidden="true" fill="currentColor">
           <path fill-rule="evenodd" d="M0 0h2v3h3v2h2V3h2V1h6v2h2v2h2V3h3V0h2v7h-2v2h-2v5h-3v3h-2v3h-2v-4h-2v4H9v-3H7v-3H4V9H2V7H0zM6 8v3h2v2h3v-3H9V8zm12 0h-3v2h-2v3h3v-2h2z"/>
         </svg>
-        <span class="dock-lock-label">BOSS</span>
+        <span id="dock-boss-label" class="dock-lock-label">NV. 15</span>
       </button>
     </nav>
   </main>
@@ -610,7 +624,7 @@
     </div>
   </dialog>
 
-  <dialog id="level-up-modal" class="modal-dialog suggestion-modal" aria-labelledby="level-up-heading" aria-describedby="level-up-rank level-up-quest level-up-gold">
+  <dialog id="level-up-modal" class="modal-dialog suggestion-modal" aria-labelledby="level-up-heading" aria-describedby="level-up-rank level-up-quest level-up-unlock level-up-gold">
     <form method="dialog" class="modal-content panel">
       <div class="suggestion-signal"><span></span>LEVEL UP<span></span></div>
       <h2 id="level-up-heading">Parabéns, Mateus!</h2>
@@ -619,6 +633,7 @@
         <strong id="level-up-title"></strong>
       </div>
       <p id="level-up-quest"></p>
+      <p id="level-up-unlock" hidden></p>
       <strong id="level-up-gold"></strong>
       <button type="submit" class="btn btn-secondary" autofocus>Continuar a jornada</button>
     </form>
@@ -1059,9 +1074,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261225-boss"></script>
+  <script src="db.js?v=20261225-31"></script>
   <script src="js/boss-art.js?v=20261225-1"></script>
-  <script src="js/boss.js?v=20261225-1"></script>
-  <script src="app.js?v=20261225-boss"></script>
+  <script src="js/boss.js?v=20261225-31"></script>
+  <script src="app.js?v=20261225-31"></script>
 </body>
 </html>

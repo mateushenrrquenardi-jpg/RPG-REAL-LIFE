@@ -49,13 +49,13 @@ test("botão à direita acende apenas na luta real ativa e ignora respostas anti
   assert.match(buttons,/btn-dock-life-design[\s\S]*btn-dock-home[\s\S]*btn-dock-boss/);
   const classes=new Set();
   const button={classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k)},setAttribute(){}};
-  const nodes={"#btn-dock-boss":button,"#boss-damage":{}};
+  const nodes={"#btn-dock-boss":button,"#boss-damage":{},"#dock-boss-label":{},"#hero-vitals":{}};
   let get;
   const boss=create({activeUserId:"u", $:s=>nodes[s], clearTimeout(){},setTimeout(){},
     db:{getWeeklyBoss:()=>get()}});
   const active={hp:100,week:"2026-12-20"};
   get=()=>active;
-  await boss.sync("u");
+  await boss.sync("u",15);
   assert(classes.has("is-hostile"));
   let finish;
   get=()=>new Promise(r=>{finish=r;});
@@ -72,7 +72,37 @@ test("botão à direita acende apenas na luta real ativa e ignora respostas anti
   assert.equal(classes.size,0);
 });
 
-test("link público de treino não inicializa a conexão do Supabase",()=>{
-  const db=vm.runInNewContext(read("db.js")+"\ndb",{location:{search:"?treino=boss"},URLSearchParams});
-  assert.equal(Object.keys(db).length,0);
+test("link antigo de treino passa pelo login e pelo bloqueio",()=>{
+  const db=vm.runInNewContext(read("db.js")+"\ndb",{location:{search:"?treino=boss"},URLSearchParams,
+    supabase:{createClient:()=>({})}});
+  assert.equal(typeof db.getWeeklyBoss,"function");
+  assert.equal(create().preview,undefined);
+  assert.doesNotMatch(read("app.js"),/WeeklyBoss\.preview/);
+  assert.match(read("index.html"),/id="btn-dock-boss"[^>]*disabled/);
+});
+
+test("nível 14 não consulta a arena, 15 libera Boss, 16 libera vida e derrota desliga o alerta",async()=>{
+  const nodes={}, classes=new Set();
+  const $=s=>nodes[s]??={replaceChildren(){},style:{},setAttribute(){},
+    classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k)}};
+  let count=0, hp=180;
+  const boss=create({activeUserId:"u",$,clearTimeout(){},setTimeout(){},
+    db:{getWeeklyBoss:()=>{count++;return {week:"2026-12-20",hp:200,max_hp:420,hero_hp:hp,hero_max:180}}}});
+  await boss.sync("u",14);
+  assert.equal(count,0);
+  assert.equal(boss.canEnter(),false);
+  assert($("#btn-dock-boss").disabled);
+  await boss.sync("u",15);
+  assert(boss.canEnter());
+  assert($("#hero-vitals").hidden);
+  await boss.sync("u",16);
+  assert(!$("#hero-vitals").hidden);
+  assert.equal($("#hero-hp-value").textContent,"180 / 180");
+  hp=0;
+  await boss.sync("u");
+  assert(!classes.has("is-hostile"));
+  assert.equal($("#hero-hp-fill").style.width,"0%");
+  boss.reset();
+  assert(!boss.canEnter());
+  assert($("#hero-vitals").hidden);
 });

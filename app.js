@@ -60,7 +60,6 @@ async function loadHero() {
   const [hero, practiceAttributes] = await Promise.all([
     db.getHero(),
     db.getPracticeAttributes().catch(() => null),
-    globalThis.WeeklyBoss?.sync(userId),
   ]);
   if (userId !== activeUserId) return;
   currentHero = hero;
@@ -81,6 +80,7 @@ async function loadHero() {
 
   renderPractice(practiceAttributes);
   updateLifeDesignAccess();
+  await globalThis.WeeklyBoss?.sync(userId, Number(hero.nivel));
 }
 
 function renderPractice(practiceAttributes) {
@@ -1699,6 +1699,12 @@ function showLevelUp(before, after, questName) {
   const gold = Math.max(0, Number(after.gold || 0) - Number(before.gold || 0));
   $("#level-up-number").textContent = level;
   $("#level-up-title").textContent = titleFor(level);
+  const unlock = $("#level-up-unlock");
+  if (unlock) {
+    unlock.textContent = level === 15 ? "Arena liberada! Acesse BOSS para começar." :
+      level === 16 ? "Sobrevivência liberada! Agora o Boss contra-ataca." : "";
+    unlock.hidden = !unlock.textContent;
+  }
   $("#level-up-quest").textContent = questName
     ? `Você subiu de nível ao concluir “${questName}”!`
     : "Você subiu de nível!";
@@ -1827,6 +1833,7 @@ async function resetData() {
 }
 
 function showTab(name) {
+  if (name === "boss" && !globalThis.WeeklyBoss?.canEnter()) name = "daily-quests";
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `tab-${name}`));
   globalThis.WeeklyBoss?.tab(name);
@@ -2174,10 +2181,6 @@ function bind() {
 }
 
 async function init() {
-  if (new URLSearchParams(location.search).get("treino") === "boss") {
-    globalThis.WeeklyBoss.preview();
-    return;
-  }
   bind();
   const session = await db.getSession();
   db.onAuthChange((nextSession) => boot(nextSession));

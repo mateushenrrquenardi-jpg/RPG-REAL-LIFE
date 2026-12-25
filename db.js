@@ -6,6 +6,7 @@
  * politicas RLS configuradas no PostgreSQL, nunca por uma chave secreta no site.
  */
 const db = (() => {
+  if (globalThis.location?.search && new URLSearchParams(location.search).get("treino") === "boss") return {};
   const PROJECT_URL = "https://eddapoexxzlxicqkvxts.supabase.co";
   const PUBLISHABLE_KEY = "sb_publishable_6LMr2SeR4m0zyTGwtpB2fw_ZEwvHu4Q";
   const client = supabase.createClient(PROJECT_URL, PUBLISHABLE_KEY, {
@@ -177,6 +178,12 @@ const db = (() => {
 
   async function getHeroOverview() {
     const { data, error } = await client.rpc("get_hero_overview");
+    throwOnError(error);
+    return data;
+  }
+
+  async function getWeeklyBoss() {
+    const { data, error } = await client.rpc("get_weekly_boss");
     throwOnError(error);
     return data;
   }
@@ -372,7 +379,8 @@ const db = (() => {
       getPracticeAttributes().catch(() => null),
     ]);
     const cleanDateLogs = await getCleanDateLogs().catch(() => []);
-    return { hero, quests, historico, daily_failures: failures.data, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, practice_attributes: practiceAttributes, exportedAt: new Date().toISOString() };
+    const weeklyBoss = await getWeeklyBoss().catch(() => null);
+    return { hero, quests, historico, weekly_boss: weeklyBoss, daily_failures: failures.data, gold_history: goldHistory, custom_rewards: customRewards, clean_date: cleanDate, clean_date_logs: cleanDateLogs, avatar, practice_attributes: practiceAttributes, exportedAt: new Date().toISOString() };
   }
 
   async function getLifeGoals() {
@@ -417,7 +425,7 @@ const db = (() => {
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, savePracticeSettings, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
-    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar,
+    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar, getWeeklyBoss,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,
   };
 })();

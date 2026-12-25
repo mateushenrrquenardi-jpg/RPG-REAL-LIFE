@@ -60,6 +60,7 @@ async function loadHero() {
   const [hero, practiceAttributes] = await Promise.all([
     db.getHero(),
     db.getPracticeAttributes().catch(() => null),
+    globalThis.WeeklyBoss?.sync(userId),
   ]);
   if (userId !== activeUserId) return;
   currentHero = hero;
@@ -1724,7 +1725,7 @@ async function completeQuest(id, button) {
     const goldGained = Math.max(0, newGold - prevGold);
     const standardGold = isDaily ? 7 : isSide ? 3 : 0;
     
-    if (goldGained > standardGold) {
+    if (goldGained > standardGold && !globalThis.WeeklyBoss?.wonNow()) {
       toast(`⭐ Marco de rotina concluído! +10 EXP • +${goldGained} GOLD!`);
     } else {
       const expEarned = isDaily || isSide ? 10 : 30;
@@ -1828,6 +1829,7 @@ async function resetData() {
 function showTab(name) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `tab-${name}`));
+  globalThis.WeeklyBoss?.tab(name);
 }
 
 function updateLifeDesignAccess() {
@@ -1910,6 +1912,7 @@ async function login(event) {
 
 async function boot(session) {
   const root = document.documentElement;
+  if (activeUserId !== session?.user.id) globalThis.WeeklyBoss?.reset();
   if (!session) {
     activeUserId = null;
     currentHero = null;
@@ -2012,6 +2015,7 @@ function bind() {
   document.addEventListener("visibilitychange", checkDay);
   setInterval(checkDay, 30000);
   bindSystemDock();
+  globalThis.WeeklyBoss?.bind();
   $("#auth-form").onsubmit = login;
   $("#btn-signup").onclick = (event) => {
     event.preventDefault();
@@ -2170,6 +2174,10 @@ function bind() {
 }
 
 async function init() {
+  if (new URLSearchParams(location.search).get("treino") === "boss") {
+    globalThis.WeeklyBoss.preview();
+    return;
+  }
   bind();
   const session = await db.getSession();
   db.onAuthChange((nextSession) => boot(nextSession));

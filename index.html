@@ -22,6 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20261221-perfil">
+  <link rel="stylesheet" href="boss.css?v=20261225-1">
   <script>
     (function() {
       try {
@@ -534,6 +535,50 @@
       </section>
     </section>
 
+    <section id="tab-boss" class="tab-panel" aria-label="Boss semanal">
+      <header class="boss-row">
+        <button id="boss-back" class="btn btn-ghost" type="button">← Início</button>
+        <button id="boss-demo" class="btn btn-ghost" type="button" aria-pressed="false">Simular batalha</button>
+      </header>
+      <div id="boss-error" class="panel" hidden>
+        <p>Não foi possível sincronizar a batalha.</p>
+        <button id="boss-retry" class="btn btn-secondary" type="button">Tentar novamente</button>
+      </div>
+      <div id="boss-training" class="panel" hidden>
+        <strong>SIMULAÇÃO · Sem efeito na sua conta</strong>
+        <p>Teste os golpes, a vitória e a fuga. Sair descarta o teste.</p>
+        <div id="boss-controls"></div>
+      </div>
+      <article id="boss-arena" hidden>
+        <div class="boss-scene">
+          <canvas id="boss-art" width="192" height="112" aria-hidden="true"></canvas>
+          <div class="boss-row boss-hud"><span id="boss-signal"></span><span id="boss-clock"></span></div>
+          <div id="boss-outcome"></div>
+        </div>
+        <div class="boss-readout">
+          <h2 id="boss-name"></h2>
+          <p id="boss-lore"></p>
+          <div class="boss-row boss-vitals"><span id="boss-weakness"></span><strong id="boss-hp" aria-live="polite"></strong></div>
+          <div class="boss-track" role="progressbar" aria-label="Vida do Boss" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+          <div class="boss-row boss-reward"><span id="boss-deadline"></span><strong id="boss-gold"></strong></div>
+        </div>
+      </article>
+      <section class="panel" id="boss-info" hidden>
+        <h3>Como causar dano</h3>
+        <div id="boss-rules"></div>
+        <p class="boss-note">Conclua missões no painel. O medidor só conta ao concluir a diária vinculada. As missões de Evitar atacam ao fechar o dia sem falha. Se o Boss fugir, você mantém seu progresso.</p>
+      </section>
+      <section class="panel" id="boss-log" hidden>
+        <h3>Registro de golpes</h3>
+        <div id="boss-hits"></div>
+      </section>
+      <section class="panel" id="boss-gallery" hidden>
+        <h3>Galeria de batalhas</h3>
+        <div id="boss-trophies"></div>
+      </section>
+    </section>
+
+    <div id="boss-damage" role="status" hidden></div>
     <nav id="system-dock" class="system-dock" aria-label="Atalhos do sistema">
       <button id="btn-dock-life-design" class="dock-module is-available" type="button" aria-label="Abrir Life Design">
         <span class="dock-life-icon" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -543,12 +588,27 @@
         <span class="dock-home-symbol" aria-hidden="true">⌂</span>
         <span>HOME</span>
       </button>
-      <button class="dock-module dock-module--locked" type="button" disabled aria-label="Módulo de mapa bloqueado no nível atual">
-        <span class="dock-screen-icon dock-screen-icon--map" aria-hidden="true"><i></i><i></i></span>
-        <span class="dock-lock-label">LOCK</span>
+      <button id="btn-dock-boss" class="dock-module" type="button" aria-label="Abrir Boss semanal">
+        <svg width="25" height="22" viewBox="0 0 24 20" aria-hidden="true" fill="currentColor">
+          <path fill-rule="evenodd" d="M0 0h2v3h3v2h2V3h2V1h6v2h2v2h2V3h3V0h2v7h-2v2h-2v5h-3v3h-2v3h-2v-4h-2v4H9v-3H7v-3H4V9H2V7H0zM6 8v3h2v2h3v-3H9V8zm12 0h-3v2h-2v3h3v-2h2z"/>
+        </svg>
+        <span class="dock-lock-label">BOSS</span>
       </button>
     </nav>
   </main>
+
+  <dialog id="boss-alert" class="modal-dialog" aria-labelledby="boss-alert-title">
+    <div class="boss-scene"><canvas id="boss-alert-art" width="192" height="112" aria-hidden="true"></canvas></div>
+    <div class="boss-readout">
+      <strong id="boss-alert-signal"></strong>
+      <h2 id="boss-alert-title"></h2>
+      <p id="boss-alert-text"></p>
+      <div class="boss-row">
+        <button type="button" class="btn" id="boss-dismiss">Fechar</button>
+        <button type="button" class="btn" id="boss-enter">Ver batalha</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="level-up-modal" class="modal-dialog suggestion-modal" aria-labelledby="level-up-heading" aria-describedby="level-up-rank level-up-quest level-up-gold">
     <form method="dialog" class="modal-content panel">
@@ -999,7 +1059,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261222-avatar"></script>
-  <script src="app.js?v=20261222-avatar"></script>
+  <script src="db.js?v=20261225-boss"></script>
+  <script src="js/boss-art.js?v=20261225-1"></script>
+  <script src="js/boss.js?v=20261225-1"></script>
+  <script src="app.js?v=20261225-boss"></script>
 </body>
 </html>

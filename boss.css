@@ -1,0 +1,112 @@
+/* O sinal do Boss tem cor própria, inclusive durante um protocolo. */
+#btn-dock-boss {
+  position: relative;
+  cursor: pointer;
+  color: var(--muted);
+  min-width: 0;
+}
+#btn-dock-boss.is-hostile {
+  color: #fff0eb;
+  background: linear-gradient(165deg, #e2223d, #950525);
+  border-color: #ff6373;
+  box-shadow: inset 0 0 10px #ff345460, 0 0 16px #ff142c69;
+}
+#btn-dock-boss.is-hostile::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 7px 2px #ff3554;
+}
+#btn-dock-boss.is-won { color: var(--green); border-color: currentColor; }
+#boss-damage {
+  position: fixed;
+  z-index: 21;
+  right: 20px;
+  bottom: 110px;
+  padding: 8px 12px;
+  border: 1px solid #ff334b;
+  border-radius: 5px;
+  background: #200a1b;
+  color: #ff8796;
+  font: 13px "Share Tech Mono", monospace;
+  pointer-events: none;
+}
+.app-shell.in-battle > :is(.tabs, .hero-panel) { display:none; }
+#tab-boss { margin: 0 auto; width: min(100%, 580px); padding-bottom: 104px; }
+#tab-boss.standalone { padding:16px 12px 32px; }
+#tab-boss > *, #tab-boss .boss-row > * { min-width: 0; }
+#tab-boss h3 { font-size: 17px; margin: 0 0 10px; text-transform: uppercase; }
+.boss-row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+#boss-arena, #boss-alert {
+  color: #fff5f7;
+  overflow: hidden;
+  background: #110e1a;
+  border: 1px solid #fa36556b;
+  box-shadow: 0 15px 50px #0005, 0 0 32px #ff172215;
+  border-radius: 10px;
+  --signal: #ff536b;
+}
+#boss-arena[data-result="won"], #boss-alert.winner { --signal: #81ffc8; border-color: #81ffc895; }
+#boss-arena[data-result="escaped"] { --signal: #ffc962; }
+#boss-alert { max-width: 395px; overflow-y:auto; text-align:center; }
+#boss-alert::backdrop { background: #040210da; backdrop-filter: blur(6px); }
+#boss-alert-title, #boss-name { font-size:clamp(23px, 6vw, 32px); line-height:1.08; margin:6px 0; color: #fff5f7; }
+#boss-alert-text, #boss-lore { font-size:16px; color:#d2c9de; margin:0 0 16px; }
+#boss-alert .boss-row { margin-top:18px; }
+#boss-dismiss { color:#e9e1f2; background:#262032; }
+#boss-enter { color:#14051a; background:var(--signal); flex:1; font-weight:bold; }
+.boss-scene { position:relative; isolation:isolate; background:#08071a; }
+.boss-scene canvas { display:block; width:100%; height:auto; image-rendering:pixelated; }
+.boss-scene::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#060319ab,transparent 24%, transparent 76%, #110e1a),
+    repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 4px);
+}
+.boss-hud, .boss-reward, .boss-vitals, #boss-alert-signal {
+  font: 13px "Share Tech Mono",monospace;
+  text-transform:uppercase;
+}
+.boss-hud { position:absolute; inset:12px 14px auto; font-size:11px; z-index:1; }
+#boss-signal, #boss-alert-signal, #boss-hp { color:var(--signal); }
+.boss-readout { padding: 0 clamp(14px,4vw,24px) 20px; }
+#boss-hp { font-size:17px; white-space:nowrap; }
+.boss-track { height:12px; background:#322036; margin:8px 0 12px; position:relative; transform:skewX(-14deg); }
+.boss-track i { display:block; height:100%; background:linear-gradient(90deg,#b40231,var(--signal)); transition:width .35s; }
+.boss-track::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),#110e1a calc(5% - 2px) 5%); }
+.boss-reward { color:#bcb4cc; font-size:12px; }
+.boss-reward strong { color:#ffcc60; text-align:right; }
+#boss-outcome:not(:empty) {
+  position:absolute; inset:45% 0 auto; transform:rotate(-4deg); z-index:1;
+  font:bold 22px "Share Tech Mono", monospace; text-align:center; letter-spacing:.14em;
+  padding:10px 0; color:var(--signal); border-block:1px solid; background:#0a071add;
+}
+#boss-arena:not([data-result="active"]) canvas { filter:grayscale(.9) brightness(.55); }
+.boss-note, #boss-training p, #boss-log p, #boss-gallery p { color:var(--muted); font-size:15px; margin:10px 0 0; }
+.boss-line { padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.boss-line strong { flex:none; color:var(--cyan); font:14px "Share Tech Mono", monospace; }
+.boss-line small { color:var(--muted); }
+#boss-training { border-color:var(--amber); }
+#boss-controls { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:12px; }
+#boss-controls button, #tab-boss header button { padding: 0 9px; letter-spacing:.03em; }
+#boss-controls button:disabled { opacity:.45; cursor:default; }
+@media (prefers-reduced-motion: no-preference) {
+  #btn-dock-boss.is-hostile::after { animation: boss-ping 1.8s ease-in-out infinite alternate; }
+  #boss-alert[open] { animation: boss-arrival .32s ease-out; }
+  #boss-alert.winner[open] .boss-scene { animation: boss-victory .86s ease-out forwards; }
+  #boss-arena.struck canvas { animation: boss-hit .24s ease-out; }
+}
+@keyframes boss-ping { to { opacity:.35; transform:scale(.74); } }
+@keyframes boss-arrival { from { transform:translateY(18px) scale(.92);opacity:0; } }
+@keyframes boss-victory { 30% { transform:translateX(4px); filter:brightness(1.9); } 48% { transform:translateX(-4px); } to { filter:grayscale(1) brightness(.55); } }
+@keyframes boss-hit { 40% { transform:translateX(3px); filter:brightness(1.85); } 70% { transform:translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { .boss-track i { transition:none; } }
+@media (max-width: 619px) {
+  #boss-damage { bottom:calc(115px + env(safe-area-inset-bottom)); }
+  #tab-boss { padding-bottom:calc(108px + env(safe-area-inset-bottom)); }
+  #tab-boss .boss-vitals { font-size:12px; }
+}

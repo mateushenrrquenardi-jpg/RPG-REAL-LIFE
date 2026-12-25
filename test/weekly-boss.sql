@@ -18,6 +18,8 @@ begin
   perform public.refresh_daily_routines();
   -- Isolar o teste das batalhas e metas reais. Tudo é revertido no fim.
   delete from rpg_internal.boss_weeks where user_id=u;
+  update public.profiles set nivel=14 where user_id=u;
+  update public.profiles set nivel=15,exp_atual=0,exp_necessaria=1000 where user_id=u;
   select count(*) into victory_count from public.gold_transactions where user_id=u and origin='boss_victory';
   state_ := public.get_weekly_boss();
   if state_->>'hp'<>'100' or state_->>'weakness'<>'inteligencia' or (state_->>'ends')::date<>w+7
@@ -55,6 +57,7 @@ begin
     or state_<>public.get_weekly_boss() then raise exception 'prêmio ou golpe repetido'; end if;
 
   -- Simular fechamento atrasado de sábado e nova semana sem alterar o relógio.
+  update rpg_internal.boss_access set arena_on=w-7 where user_id=u;
   delete from rpg_internal.boss_weeks where user_id=u;
   insert into rpg_internal.boss_weeks(user_id,week_start,starts_on,weakness,hp)
     values(u,w-7,w-7,'inteligencia',15);

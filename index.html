@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261225-settings">
+  <link rel="stylesheet" href="styles.css?v=20261226-life">
   <link rel="stylesheet" href="boss.css?v=20261225-36">
   <script>
     (function() {
@@ -376,72 +376,14 @@
       </section>
     </section>
 
-    <section id="tab-life-design" class="tab-panel" aria-label="Life Design">
-      <section class="panel" aria-label="Meta de Vida">
-        <div class="panel-header">
-          <div>
-            <p class="system-label">// ARQUITETURA PESSOAL</p>
-            <h2>Meta de Vida</h2>
-            <p>O norte que guia todas as suas decisões.</p>
-          </div>
-          <button id="btn-add-life-vida" class="btn btn-secondary" type="button">Definir Meta de Vida</button>
-        </div>
-        <div id="life-vida-list" class="life-goal-list">
-          <p class="state-text">Nenhuma Meta de Vida definida ainda.</p>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="Horizonte 10 anos">
-        <div class="panel-header">
-          <div>
-            <h2>10 Anos</h2>
-            <p>Visão de longo prazo.</p>
-          </div>
-          <button class="btn btn-ghost btn-add-life" type="button" data-horizon="10_anos">+ Adicionar</button>
-        </div>
-        <div id="life-10-anos-list" class="life-goal-list">
-          <p class="state-text">Nenhuma meta de 10 anos cadastrada.</p>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="Horizonte 5 anos">
-        <div class="panel-header">
-          <div>
-            <h2>5 Anos</h2>
-            <p>Desdobramento do horizonte de 10 anos.</p>
-          </div>
-          <button class="btn btn-ghost btn-add-life" type="button" data-horizon="5_anos">+ Adicionar</button>
-        </div>
-        <div id="life-5-anos-list" class="life-goal-list">
-          <p class="state-text">Nenhuma meta de 5 anos cadastrada.</p>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="Horizonte 1 ano">
-        <div class="panel-header">
-          <div>
-            <h2>1 Ano</h2>
-            <p>Metas anuais concretas.</p>
-          </div>
-          <button class="btn btn-ghost btn-add-life" type="button" data-horizon="1_ano">+ Adicionar</button>
-        </div>
-        <div id="life-1-ano-list" class="life-goal-list">
-          <p class="state-text">Nenhuma meta anual cadastrada.</p>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="Submetas">
-        <div class="panel-header">
-          <div>
-            <h2>Submetas</h2>
-            <p>Ações concretas que geram missões.</p>
-          </div>
-          <button class="btn btn-ghost btn-add-life" type="button" data-horizon="submeta">+ Adicionar</button>
-        </div>
-        <div id="life-submeta-list" class="life-goal-list">
-          <p class="state-text">Nenhuma submeta cadastrada.</p>
-        </div>
-      </section>
+    <section id="tab-life-design" class="tab-panel" aria-labelledby="life-title">
+      <header class="life-heading">
+        <h2 id="life-title"><span class="dock-life-icon" aria-hidden="true"><i></i><i></i><i></i></span>Life Design</h2>
+        <button id="life-add" class="btn btn-ghost" type="button" aria-haspopup="dialog" disabled>+ Meta</button>
+      </header>
+      <div id="life-goals">
+        <p class="state-text">Carregando metas…</p>
+      </div>
     </section>
 
     <section id="tab-profile" class="tab-panel" aria-label="Painel do herói">
@@ -1023,7 +965,25 @@
     </div>
   </dialog>
 
-  <dialog id="life-goal-modal" class="modal-dialog">
+  <dialog id="life-details" class="modal-dialog" aria-labelledby="life-detail-name">
+    <div class="modal-content panel">
+      <header>
+        <span id="life-detail-horizon" class="system-label"></span>
+        <button type="button" id="life-detail-close" class="btn btn-ghost" aria-label="Fechar" autofocus>×</button>
+      </header>
+      <h2 id="life-detail-name" tabindex="-1"></h2>
+      <div id="life-detail-meta" class="quest-meta"></div>
+      <p id="life-detail-description" hidden></p>
+      <div id="life-detail-links"></div>
+      <button type="button" id="life-add-child" class="btn btn-ghost" aria-haspopup="dialog" hidden></button>
+      <footer>
+        <button type="button" id="life-edit" class="btn btn-secondary" aria-haspopup="dialog">Editar meta</button>
+        <button type="button" id="life-delete" class="btn btn-ghost">Excluir</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="life-goal-modal" class="modal-dialog" aria-labelledby="life-goal-modal-title">
     <div class="modal-content panel">
       <div class="panel-header">
         <div>
@@ -1114,6 +1074,6 @@
   <script src="db.js?v=20261225-signals"></script>
   <script src="js/boss-art.js?v=20261225-36"></script>
   <script src="js/boss.js?v=20261225-36"></script>
-  <script src="app.js?v=20261225-settings"></script>
+  <script src="app.js?v=20261226-life"></script>
 </body>
 </html>

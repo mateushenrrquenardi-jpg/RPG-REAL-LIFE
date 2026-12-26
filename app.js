@@ -206,58 +206,86 @@ const HORIZON_LABELS = { vida: "Meta de Vida", "10_anos": "10 Anos", "5_anos": "
 const AREA_LABELS = { saude: "Saúde", carreira: "Carreira", financeiro: "Financeiro", pessoal: "Pessoal", relacionamento: "Relacionamento", espiritual: "Espiritual", lazer: "Lazer", educacao: "Educação" };
 const STATUS_LABELS = { ativo: "Ativo", pausado: "Pausado", concluido: "Concluído" };
 let loadedLifeGoals = [];
-let editingLifeGoalId = null;
+let lifeQuestNames = new Map();
+let lifeRequest = 0;
+const nextHorizon = { vida: "10_anos", "10_anos": "5_anos", "5_anos": "1_ano", "1_ano": "submeta" };
 
-function horizonContainerId(horizon) {
-  const map = { vida: "life-vida-list", "10_anos": "life-10-anos-list", "5_anos": "life-5-anos-list", "1_ano": "life-1-ano-list", submeta: "life-submeta-list" };
-  return map[horizon] || null;
+function lifeGoalCardHtml(goal) {
+  const horizon = HORIZON_LABELS[goal.horizon] || goal.horizon;
+  const status = STATUS_LABELS[goal.status] || goal.status;
+  return `<button type="button" class="life-goal-card" data-action="life-details" data-id="${escapeHtml(goal.id)}"
+    data-status="${escapeHtml(goal.status)}" aria-haspopup="dialog"
+    aria-label="${escapeHtml(horizon + ' · ' + goal.nome + ' · ' + status)}">
+    <span class="life-status" aria-hidden="true"></span>
+    <span class="life-goal-copy"><small>${escapeHtml(horizon)}</small><strong>${escapeHtml(goal.nome)}</strong></span>
+  </button>`;
 }
 
-function lifeGoalCardHtml(goal, children, allQuests, showActions = true) {
-  const areaBadge = goal.area ? `<span class="badge">${escapeHtml(AREA_LABELS[goal.area] || goal.area)}</span>` : "";
-  const statusClass = goal.status === "concluido" ? " goal-complete" : goal.status === "pausado" ? " goal-paused" : "";
-  const linkedQuest = allQuests.find((q) => String(q.id) === String(goal.linked_quest_id));
-  const questLink = linkedQuest ? `<div class="life-goal-quest-link"><span class="system-label">Quest vinculada:</span> ${escapeHtml(linkedQuest.nome)}</div>` : "";
-  const actionsHtml = showActions ? `<div class="life-goal-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="life-edit" data-id="${goal.id}" aria-label="Editar"><span class="quest-action-icon quest-action-icon--edit" aria-hidden="true"></span></button><button class="btn btn-ghost btn-sm" type="button" data-action="life-delete" data-id="${goal.id}" aria-label="Deletar"><span class="quest-action-icon quest-action-icon--cancel" aria-hidden="true"></span></button></div>` : "";
-  const childrenHtml = children.length ? `<div class="life-goal-children">${children.map((c) => lifeGoalCardHtml(c, [], allQuests, false)).join("")}</div>` : "";
-  return `<article class="life-goal-card${statusClass}" data-id="${goal.id}"><div class="life-goal-header"><div class="life-goal-title-row"><strong>${escapeHtml(goal.nome)}</strong>${areaBadge}<span class="badge">${escapeHtml(STATUS_LABELS[goal.status] || goal.status)}</span></div>${actionsHtml}</div>${goal.descricao ? `<p class="life-goal-desc">${escapeHtml(goal.descricao)}</p>` : ""}${questLink}${childrenHtml}</article>`;
-}
-
-function renderLifeGoals(goals, allQuests) {
-  loadedLifeGoals = goals;
-  const grouped = { vida: [], "10_anos": [], "5_anos": [], "1_ano": [], submeta: [] };
-  goals.forEach((g) => { if (grouped[g.horizon]) grouped[g.horizon].push(g); });
-
-  Object.keys(grouped).forEach((horizon) => {
-    const container = document.getElementById(horizonContainerId(horizon));
-    if (!container) return;
-    const items = grouped[horizon];
-    if (!items.length) {
-      const emptyMsg = horizon === "vida" ? "Nenhuma Meta de Vida definida ainda." : `Nenhuma meta de ${HORIZON_LABELS[horizon].toLowerCase()} cadastrada.`;
-      container.innerHTML = `<p class="state-text">${emptyMsg}</p>`;
-      return;
-    }
-    container.innerHTML = items.map((goal) => {
-      const children = goals.filter((g) => g.parent_id === goal.id);
-      return lifeGoalCardHtml(goal, children, allQuests);
-    }).join("");
-  });
-
-  const btnAddVida = $("#btn-add-life-vida");
-  if (btnAddVida) {
-    const hasVida = grouped.vida.length > 0;
-    btnAddVida.textContent = hasVida ? "Editar Meta de Vida" : "Definir Meta de Vida";
+function lifeTreeHtml(goals) {
+  const children = new Map();
+  const ids = new Set(goals.map(g => g.id));
+  const seen = new Set();
+  for (const goal of goals) {
+    if (!children.has(goal.parent_id)) children.set(goal.parent_id, []);
+    children.get(goal.parent_id).push(goal);
   }
+  function branch(goal) {
+    if (seen.has(goal.id)) return "";
+    seen.add(goal.id);
+    const nested = (children.get(goal.id) || []).map(branch).join("");
+    return `<li>${lifeGoalCardHtml(goal)}${nested ? '<ul class="life-goal-children">'+nested+'</ul>' : ""}</li>`;
+  }
+  const roots = goals.filter(g => !ids.has(g.parent_id));
+  // Mantém metas sem pai disponível e protege a leitura de vínculos circulares antigos.
+  const tree = roots.map(branch).join("") + goals.filter(g => !seen.has(g.id)).map(branch).join("");
+  return tree ? `<ul class="life-goal-list">${tree}</ul>` : '<p class="state-text">Crie sua primeira meta.</p>';
+}
+
+function openLifeDetails(id) {
+  const goal = loadedLifeGoals.find(g => g.id === id);
+  if (!goal) return;
+  const modal = $("#life-details");
+  const parent = loadedLifeGoals.find(g => g.id === goal.parent_id);
+  const children = loadedLifeGoals.filter(g => g.parent_id === id);
+  const quest = lifeQuestNames.get(goal.linked_quest_id);
+  modal.dataset.id = id;
+  $("#life-detail-horizon").textContent = HORIZON_LABELS[goal.horizon];
+  $("#life-detail-name").textContent = goal.nome;
+  $("#life-detail-meta").innerHTML = [AREA_LABELS[goal.area], STATUS_LABELS[goal.status]]
+    .filter(Boolean).map(label => `<span class="badge">${escapeHtml(label)}</span>`).join("");
+  $("#life-detail-description").textContent = goal.descricao || "";
+  $("#life-detail-description").hidden = !goal.descricao;
+  $("#life-detail-links").innerHTML = [
+    quest ? `<section><h3>Missão vinculada</h3><p>${escapeHtml(quest)}</p></section>` : "",
+    parent ? `<section><h3>Meta superior</h3>${lifeGoalCardHtml(parent)}</section>` : "",
+    children.length ? `<section><h3>${goal.horizon === "1_ano" ? "Submetas" : "Metas dependentes"}</h3>${children.map(lifeGoalCardHtml).join("")}</section>` : ""
+  ].join("");
+  const next = nextHorizon[goal.horizon];
+  const add = $("#life-add-child");
+  add.hidden = !next;
+  if (next) add.textContent = next === "submeta" ? "+ Submeta" : "+ Meta de " + HORIZON_LABELS[next].toLowerCase();
+  if (!modal.open) modal.showModal();
+  else $("#life-detail-name").focus({preventScroll:true});
+  modal.scrollTop = 0;
 }
 
 async function loadLifeDesign() {
-  const containers = ["life-vida-list", "life-10-anos-list", "life-5-anos-list", "life-1-ano-list", "life-submeta-list"];
-  containers.forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = `<p class="state-text">Carregando...</p>`; });
+  const request = ++lifeRequest;
+  const owner = activeUserId;
+  const list = $("#life-goals");
+  $("#life-add").disabled = true;
+  list.innerHTML = '<p class="state-text">Carregando metas…</p>';
   try {
     const [goals, quests] = await Promise.all([db.getLifeGoals(), db.getQuests()]);
-    renderLifeGoals(goals, quests);
+    if (owner !== activeUserId || request !== lifeRequest) return;
+    loadedLifeGoals = goals;
+    lifeQuestNames = new Map(quests.map(q => [q.id, q.nome]));
+    list.innerHTML = lifeTreeHtml(goals);
+    $("#life-add").disabled = false;
   } catch (error) {
-    containers.forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = `<p class="state-text">Erro ao carregar: ${escapeHtml(error.message)}</p>`; });
+    if (owner !== activeUserId || request !== lifeRequest) return;
+    list.innerHTML = '<button type="button" class="btn btn-ghost" data-action="life-retry">Tentar novamente</button>';
+    toast(error.message || "Não foi possível carregar suas metas.");
   }
 }
 
@@ -300,7 +328,7 @@ function populateLifeGoalForm(goal, allQuests) {
   }
 }
 
-async function openLifeGoalModal(goalId, defaultHorizon) {
+async function openLifeGoalModal(goalId, defaultHorizon, parentId = null) {
   const modal = $("#life-goal-modal");
   if (!modal) return;
   try {
@@ -312,7 +340,9 @@ async function openLifeGoalModal(goalId, defaultHorizon) {
     } else {
       populateLifeGoalForm(null, quests);
       if (defaultHorizon) $("#lg-horizon").value = defaultHorizon;
+      if (parentId) $("#lg-parent").value = parentId;
     }
+    if ($("#life-details").open) $("#life-details").close();
     if (modal.showModal) modal.showModal(); else modal.setAttribute("open", "");
   } catch (error) { toast(error.message || "Erro ao abrir formulário."); }
 }
@@ -345,6 +375,7 @@ async function handleLifeGoalDelete(id) {
   if (!confirm(`Deletar "${goal.nome}"?${goal.horizon === "vida" ? " Esta é sua Meta de Vida." : ""}`)) return;
   try {
     await db.deleteLifeGoal(id);
+    $("#life-details").close();
     toast("Meta deletada.");
     await loadLifeDesign();
   } catch (error) { toast(error.message || "Erro ao deletar meta."); }
@@ -1984,7 +2015,8 @@ function bindSystemDock() {
     showTab("life-design");
     loadLifeDesign();
     dock.classList.remove("is-hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    $(".tabs").scrollIntoView({block: "start"});
+    lastDockScrollY = window.scrollY;
   };
 
   let isScrollFramePending = false;
@@ -2227,8 +2259,8 @@ function bind() {
     }
     else if (button.dataset.action === "redeem") redeemShopReward(button);
     else if (button.dataset.action === "delete-custom-reward") removeCustomReward(button);
-    else if (button.dataset.action === "life-edit") openLifeGoalModal(button.dataset.id);
-    else if (button.dataset.action === "life-delete") handleLifeGoalDelete(button.dataset.id);
+    else if (button.dataset.action === "life-details") openLifeDetails(button.dataset.id);
+    else if (button.dataset.action === "life-retry") loadLifeDesign();
   };
 
   $("#custom-reward-form").onsubmit = createCustomReward;
@@ -2284,14 +2316,18 @@ function bind() {
   };
   $("#life-goal-form").onsubmit = handleLifeGoalSubmit;
 
-  $("#btn-add-life-vida").onclick = () => {
-    const existingVida = loadedLifeGoals.find((g) => g.horizon === "vida");
-    if (existingVida) openLifeGoalModal(existingVida.id);
-    else openLifeGoalModal(null, "vida");
+  const lifeDetails = $("#life-details");
+  $("#life-detail-close").onclick = () => lifeDetails.close();
+  lifeDetails.onclick = event => {
+    if (event.target === lifeDetails) lifeDetails.close();
   };
-  document.querySelectorAll(".btn-add-life").forEach((btn) => {
-    btn.onclick = () => openLifeGoalModal(null, btn.dataset.horizon);
-  });
+  $("#life-edit").onclick = () => openLifeGoalModal(lifeDetails.dataset.id);
+  $("#life-delete").onclick = () => handleLifeGoalDelete(lifeDetails.dataset.id);
+  $("#life-add").onclick = () => openLifeGoalModal(null, loadedLifeGoals.length ? "1_ano" : "vida");
+  $("#life-add-child").onclick = () => {
+    const parent = loadedLifeGoals.find(g => g.id === lifeDetails.dataset.id);
+    if (parent && nextHorizon[parent.horizon]) openLifeGoalModal(null, nextHorizon[parent.horizon], parent.id);
+  };
 
   document.body.onkeydown = (event) => {
     const card = event.target.closest?.(".quest-item[data-action='details']");

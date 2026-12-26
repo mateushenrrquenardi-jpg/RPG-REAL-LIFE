@@ -1701,8 +1701,15 @@ function showLevelUp(before, after, questName) {
   $("#level-up-title").textContent = titleFor(level);
   const unlock = $("#level-up-unlock");
   if (unlock) {
-    unlock.textContent = level === 15 ? "Arena liberada! Acesse BOSS para começar." :
-      level === 16 ? "Sobrevivência liberada! Agora o Boss contra-ataca." : "";
+    unlock.textContent = ({
+      15: "Arena liberada! Acesse BOSS para começar.",
+      16: "Sobrevivência liberada! Agora o Boss contra-ataca.",
+      17: "Seus cinco atributos agora influenciam o combate.",
+      18: "Morte e ressurreição ativas. Zerar a vida custa 20% do Gold e 25% do XP deste nível.",
+      19: "Missões especiais liberadas! Veja os quatro desafios na arena.",
+      20: "Loja de sobrevivência liberada! Escolha um item por dia.",
+      21: "Transformações liberadas! O Boss muda de fase com 60% e 30% de vida."
+    })[level] || "";
     unlock.hidden = !unlock.textContent;
   }
   $("#level-up-quest").textContent = questName

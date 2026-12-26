@@ -47,6 +47,18 @@
 #boss-defense h3 { margin:0; }
 #boss-life { font:14px "Share Tech Mono",monospace; }
 #level-up-unlock { color:var(--cyan); font-weight:bold; }
+.fallen .hero-panel { background:linear-gradient(140deg,#210f1e,#0c0914); border-color:#c84959; }
+.fallen #hero-avatar { filter:grayscale(1) brightness(.68); }
+#hero-recovery, #boss-recovery { color:#ff8c94; line-height:1.5; }
+#hero-recovery, #combat-record { margin-top:14px; }
+#hero-recovery { font-size:14px; }
+#boss-specials, #boss-recovery { border-color:#e34a5e80; }
+.combat-shop { border-color:#ffbd486b; }
+.combat-shop .boss-line button, #boss-specials .boss-line button {
+  flex:none; width:auto; padding:9px 10px; min-height:42px; font-size:13px; color:var(--cyan);
+}
+.combat-shop .boss-line button { color:var(--amber); }
+.combat-shop button:disabled, #boss-specials button:disabled { opacity:.5; cursor:default; }
 #tab-boss > *, #tab-boss .boss-row > * { min-width: 0; }
 #tab-boss h3 { font-size: 17px; margin: 0 0 10px; text-transform: uppercase; }
 .boss-row { display:flex; justify-content:space-between; gap:8px; align-items:center; }

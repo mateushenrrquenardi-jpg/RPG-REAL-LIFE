@@ -6,8 +6,10 @@ const BossArt = (() => {
     masculinidade: ["#00dfc7", "#bbff68"],
   };
 
-  function draw(ctx, key, time) {
-    const [neon, hot] = colors[key];
+  function draw(ctx, key, time, phase=1) {
+    const [neon, hot] = phase===3 ? ["#ff123b","#fff3aa"] :
+      phase===2 ? [colors[key][0],"#ff713d"] : colors[key];
+    if (phase>1) time*=phase===3 ? 1.65 : 1.3;
     const { sin, cos, round, PI } = Math;
     const black = "#070519", deep = "#201632", mid = "#483865", rim = "#948bb9", lit = "#fff9ee";
     const box = (x,y,w,h,c) => {
@@ -158,20 +160,33 @@ const BossArt = (() => {
       glow(0,0,24,neon+"64");
       if(time%4<.65) box(-38,-1,76,1,lit+"99");
     }
+    if (phase>1) {
+      glow(0,-3,phase===3?34:23,hot+"52");
+      mirror(()=>{
+        for(let k=0;k<phase;k++) {
+          const y=-24+k*14;
+          line(40,y,53,y-8,hot,2);
+          line(53,y-8,58,y-19,neon,2);
+        }
+      });
+    }
     ctx.restore();
+    if (phase===3) for(let i=0;i<7;i++) {
+      box((i*49+time*28)%200-12,(i*19+time*7)%112,8+i*3,1,neon+"99");
+    }
     for(let j=0;j<16;j++) box((j*83)%192,112-((j*37+time*15)%112),1,2,j%3?hot:lit);
   }
 
   let frame;
   function stop() { cancelAnimationFrame(frame); }
-  function play(canvas, key, still=false) {
+  function play(canvas, key, still=false, phase=1) {
     stop();
     const ctx=canvas.getContext("2d");
     if (!ctx || !colors[key]) return;
     let previous=-100;
     const animate = ms => {
       if (ms-previous>=60) {
-        draw(ctx,key,ms/1000);
+        draw(ctx,key,ms/1000,phase);
         previous=ms;
       }
       if (!still && !matchMedia("(prefers-reduced-motion: reduce)").matches) frame=requestAnimationFrame(animate);

@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20261221-perfil">
-  <link rel="stylesheet" href="boss.css?v=20261225-31">
+  <link rel="stylesheet" href="boss.css?v=20261225-36">
   <script>
     (function() {
       try {
@@ -112,6 +112,7 @@
       <div id="hero-vitals" class="xp-block" hidden>
         <div class="xp-row"><span>HP</span><strong id="hero-hp-value"></strong></div>
         <div class="xp-track"><div id="hero-hp-fill" class="xp-fill"></div></div>
+        <div id="hero-recovery" role="status" hidden></div>
       </div>
       <div class="xp-block">
         <div class="xp-row">
@@ -452,6 +453,7 @@
           <button id="btn-close-profile" class="btn btn-ghost" type="button">Voltar</button>
         </div>
         <div id="profile-summary" class="profile-summary"><p class="state-text">Carregando dados do herói...</p></div>
+        <section id="combat-record" hidden></section>
       </section>
       <section class="panel">
         <div class="panel-header"><div><h2>Linha do Tempo</h2><p>Atividades e movimentações recentes.</p></div></div>
@@ -469,6 +471,7 @@
         </div>
         <div id="shop-categories" class="shop-categories" aria-label="Categorias da loja"></div>
       </section>
+      <section class="panel combat-shop" id="shop-survival" hidden></section>
 
       <section class="panel" aria-label="Contrato personalizado">
         <div class="panel-header"><div><h2>Custom Contract</h2><p>Configure uma recompensa pessoal; o progresso usa seu saldo atual de GOLD.</p></div></div>
@@ -567,20 +570,25 @@
           <div class="boss-row boss-reward"><span id="boss-deadline"></span><strong id="boss-gold"></strong></div>
         </div>
       </article>
+      <section class="panel" id="boss-recovery" hidden></section>
+      <section class="panel" id="boss-specials" hidden></section>
       <section class="panel" id="boss-defense" hidden>
         <div class="boss-row"><h3>Sobrevivência</h3><strong id="boss-life"></strong></div>
         <p class="boss-note">À meia-noite de Manaus, o Boss ataca conforme as diárias cumpridas. Folgas permitidas pela meta semanal ficam de fora.</p>
         <details>
           <summary>Como reduzir o dano</summary>
           <p class="boss-note">Com 100% você evita o ataque. A partir de 80% perde 10 HP, de 60% perde 20 e de 40% perde 30. Abaixo disso, perde 40 HP. Cada falha em Evitar custa mais 10 HP.</p>
-          <p class="boss-note">Se escapar no sábado, o Boss tira até 30% do seu HP máximo. Com zero HP, a luta acaba. Domingo você recupera toda a vida. XP e Gold ficam com você.</p>
+          <p class="boss-note">Se escapar no sábado, o Boss tira até 30% do seu HP máximo. Com zero HP, a luta acaba.</p>
+          <p class="boss-note" id="boss-death-rule"></p>
         </details>
         <div id="boss-attacks"></div>
       </section>
+      <section class="panel" id="boss-bonuses" hidden></section>
+      <section class="panel combat-shop" id="boss-shop" hidden></section>
       <section class="panel" id="boss-info" hidden>
         <h3>Como causar dano</h3>
         <div id="boss-rules"></div>
-        <p class="boss-note">Conclua missões no painel. O medidor só conta ao concluir a diária vinculada. As missões de Evitar atacam ao fechar o dia sem falha. Se o Boss fugir, você mantém seu progresso.</p>
+        <p class="boss-note">Os valores acima são o dano base. O medidor só conta ao concluir a diária vinculada. As missões de Evitar atacam ao fechar o dia sem falha.</p>
       </section>
       <section class="panel" id="boss-log" hidden>
         <h3>Registro de golpes</h3>
@@ -1074,9 +1082,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261225-31"></script>
-  <script src="js/boss-art.js?v=20261225-1"></script>
-  <script src="js/boss.js?v=20261225-31"></script>
-  <script src="app.js?v=20261225-31"></script>
+  <script src="db.js?v=20261225-36"></script>
+  <script src="js/boss-art.js?v=20261225-36"></script>
+  <script src="js/boss.js?v=20261225-36"></script>
+  <script src="app.js?v=20261225-36"></script>
 </body>
 </html>

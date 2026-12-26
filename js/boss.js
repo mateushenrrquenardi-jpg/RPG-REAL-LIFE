@@ -1,4 +1,4 @@
-/* global BossArt, db, $, showTab, activeUserId, practiceNames, escapeHtml */
+/* global BossArt, db, $, showTab, activeUserId, practiceNames, escapeHtml, refresh, toast */
 globalThis.WeeklyBoss = (() => {
   const enemies = {
     inteligencia: ["O Devorador de Mentes", "Cada minuto perdido no feed alimenta o olho. Recupere seu foco."],
@@ -13,7 +13,7 @@ globalThis.WeeklyBoss = (() => {
   let level = 0;
   const canEnter = () => level >= 15;
   const shortDate = day => day.slice(5).split("-").reverse().join("/");
-  const status = b => b.escaped ? "escaped" : b.hp === 0 ? "won" : b.hero_hp === 0 ? "lost" : "active";
+  const status = b => b.escaped ? "escaped" : b.hp === 0 ? "won" : b.hero_hp === 0 || b.lost ? "lost" : "active";
   const name = b => enemies[b.weakness][0];
 
   // A simulação só conhece dados em memória. Não recebe IDs, missões ou saldo da conta.
@@ -49,9 +49,103 @@ globalThis.WeeklyBoss = (() => {
     return `<div class="boss-row boss-line"><span>${escapeHtml(label)}${note ? "<br><small>"+escapeHtml(note)+"</small>" : ""}</span><strong>${escapeHtml(value)}</strong></div>`;
   }
 
+  const dead = b => !!b?.death?.died && !b.death.revived;
+  const phaseNames = ["", "Vigilância", "Fúria", "Desespero"];
+  const itemEffect = {small:"+20 HP", large:"+50 HP", shield:"Bloqueia um ataque",
+    stone:"Sobreviva com 1 HP", fury:"Dano dobrado até meia-noite"};
+  let acting = false;
+
+  function panel(id, html) {
+    const target = $("#"+id);
+    if (!target) return;
+    target.hidden = !html;
+    target.innerHTML = html || "";
+  }
+
+  function recovery(b) {
+    const traits = b.death.progress.map(k=>practiceNames[k]);
+    return '<strong>Ressurreição · '+traits.length+'/3</strong><br>'+
+      (traits.length ? traits.join(" · ")+"<br>" : "")+
+      "Conclua missões de três atributos diferentes para voltar com 50% da vida.";
+  }
+
+  function actionLine(code,title,description,label,disabled) {
+    return `<div class="boss-row boss-line"><span>${escapeHtml(title)}<br><small>${escapeHtml(description)}</small></span>
+      <button type="button" class="btn btn-ghost" data-combat="${escapeHtml(code)}" ${disabled?"disabled":""}>${escapeHtml(label)}</button></div>`;
+  }
+
+  function shop(b) {
+    if (level<20 || !b?.items || status(b)!=="active") return "";
+    const buffs = [b.shield && "Escudo",b.stone && "Pedra",b.fury && "Fúria"].filter(Boolean);
+    return "<h3>Loja de sobrevivência</h3><p class='boss-note'>"+
+      (b.purchased ? "Item de hoje utilizado." : "Um item por dia. Uso imediato.")+
+      " As proteções duram até o fim da batalha.</p>"+
+      (buffs.length ? line("Em uso",buffs.join(" · ")) : "")+
+      b.items.map(i=>actionLine(i.code,i.title,itemEffect[i.code],i.cost+" Gold", b.purchased ||
+        (["small","large"].includes(i.code) && b.hero_hp===b.hero_max) ||
+        (i.code==="shield" && b.shield) || (i.code==="stone" && b.stone))).join("");
+  }
+
+  function overview(b) {
+    $("#app-screen")?.classList.toggle("fallen",dead(b));
+    panel("hero-recovery",dead(b) && recovery(b));
+    panel("shop-survival",shop(b));
+    panel("combat-record",level>=17 && b?.bonus && ("<h3>Registro de combate</h3>"+
+      line("Bosses derrotados",String(b.wins))+line("Semanas sobrevividas",String(b.survived))+
+      (level>=18 ? line("Mortes",String(b.deaths))+line("Ressurreições",String(b.revivals)) : "")));
+  }
+
+  function renderCombat(b) {
+    const bonus = b?.bonus;
+    const phase = b?.phase;
+    panel("boss-recovery",dead(b) ? "<h3>Protocolo de ressurreição</h3>"+recovery(b) :
+      b?.lost && b.death?.revived ? "Você voltou à vida. A próxima batalha começa domingo." : "");
+    panel("boss-bonuses",level>=17 && bonus && ("<h3>Atributos em combate</h3>"+
+      line("Força","+"+bonus.power+" por golpe")+line("Magia",phase===3 ? "Bloqueada" : "+"+bonus.regen+" HP por noite")+
+      line("Inteligência",bonus.crit+"% de crítico")+line("Carisma","+"+bonus.prize+" Gold na vitória")+
+      line("Masculinidade","−"+bonus.armor+"% de dano")+
+      "<p class='boss-note'>Críticos dobram o dano das missões comuns. A defesa reduz o ataque diário.</p>"));
+    panel("boss-specials",level>=19 && b?.specials && ("<h3>Missões especiais</h3>"+
+      "<p class='boss-note'>Registre cada desafio uma vez por batalha. Só vale o que você fez além da rotina.</p>"+
+      b.specials.map(s=>actionLine("special-"+s.slot,s.title,"−"+s.damage*(b.fury?2:1)+" HP",
+        s.done ? "Feita" : "Concluí", s.done || status(b)!=="active")).join("")));
+    panel("boss-shop",shop(b));
+    $("#boss-death-rule").textContent = level>=18 ?
+      "Morrer custa 20% do Gold e 25% do XP do nível atual. Para ressuscitar, conclua missões de três atributos diferentes." :
+      "Domingo você recupera toda a vida. XP e Gold ficam com você.";
+  }
+
+  async function performAction(event) {
+    const button = event.target.closest("button[data-combat]");
+    if (acting || !button || button.disabled || !live || demo || status(live)!=="active") return;
+    const action = button.dataset.combat;
+    const item = live.items?.find(i=>i.code===action);
+    const special = live.specials?.find(s=>"special-"+s.slot===action);
+    if (!(item && level>=20 || special && level>=19 && !special.done)) return;
+    const message = item ? "Usar "+item.title+" agora por "+item.cost+" Gold?" :
+      "Registrar como concluída?\n"+special.title;
+    if (!confirm(message)) return;
+    const owner = activeUserId;
+    acting = true;
+    button.disabled = true;
+    try {
+      await db.bossAction(action,live.day);
+      if (owner===activeUserId) await refresh();
+    } catch (error) {
+      if (owner===activeUserId) {
+        toast(error.message || "Atualize a batalha e tente novamente.");
+        await refresh();
+      }
+    } finally {
+      acting = false;
+      if (button.isConnected) button.disabled = false;
+    }
+  }
+
   function render() {
     if (!visible || !canEnter()) return;
     const b = demo || live;
+    renderCombat(b);
     $("#boss-error").hidden = !unavailable || !!demo;
     $("#boss-training").hidden = !demo;
     $("#boss-demo").textContent = demo ? "Sair da simulação" : "Simular batalha";
@@ -63,18 +157,21 @@ globalThis.WeeklyBoss = (() => {
       $("#boss-life").textContent = b.hero_hp+" / "+b.hero_max+" HP";
       $("#boss-attacks").innerHTML = b.attacks.map(a=>line(shortDate(a.day)+" · "+a.done+"/"+a.due+" diárias",
         a.damage+a.final ? "−"+(a.damage+a.final)+" HP" : "Sem dano",
-        a.failures ? "Falhas em Evitar · "+a.failures : "")).join("");
+        [a.failures && "Falhas em Evitar · "+a.failures, a.healing && "Magia +"+a.healing+" HP",
+          a.guarded && "Escudo usado", a.saved && "Pedra usada"].filter(Boolean).join(" · "))).join("");
     }
     if (!b) { BossArt.stop(); return; }
 
     const result = status(b), weak = practiceNames[b.weakness];
     const active = result === "active";
     $("#boss-arena").dataset.result = result;
-    $("#boss-signal").textContent = demo ? "Simulação" : active ? "● Hostil · Classe S" : "Fim da batalha";
+    $("#boss-signal").textContent = demo ? "Simulação" : !active ? "Fim da batalha" :
+      b.phase ? "● "+phaseNames[b.phase] : "● Hostil · Classe S";
     $("#boss-clock").textContent = demo ? "Modo treino" : "";
     updateClock();
     $("#boss-name").textContent = name(b);
-    $("#boss-lore").textContent = enemies[b.weakness][1];
+    $("#boss-lore").textContent = active && b.phase===3 ? "Dano diário +50%. A regeneração de Magia foi bloqueada." :
+      active && b.phase===2 ? "Dano diário +25%. Aos 30% de vida, o Boss bloqueia sua regeneração." : enemies[b.weakness][1];
     $("#boss-weakness").textContent = "Fraqueza · " + weak;
     const max = b.max_hp || 100;
     $("#boss-hp").textContent = b.hp + " / "+max+" HP";
@@ -84,12 +181,12 @@ globalThis.WeeklyBoss = (() => {
     $("#boss-outcome").textContent = active ? "" : result === "won" ? "BOSS DERROTADO" :
       result === "lost" ? "HERÓI DERROTADO" : "BOSS FUGIU";
     $("#boss-deadline").textContent = demo ? "Sem efeito real" : "Dom. " + shortDate(b.ends) + " · 00h Manaus";
-    $("#boss-gold").textContent = demo ? "Sem prêmio real" : active ? "Prêmio · 50 Gold" :
-      result === "lost" ? "Recuperação no domingo" : "+50 Gold recebidos";
+    $("#boss-gold").textContent = demo ? "Sem prêmio real" : active ? "Prêmio · "+(b.reward||50)+" Gold" :
+      dead(b) ? "Ressurreição pendente" : result === "lost" ? "Batalha encerrada" : "+"+(b.reward||50)+" Gold recebidos";
     $("#boss-rules").innerHTML = line("Missão de "+weak,"−10 HP") +
       (b.weakness === "inteligencia" ? line("Zero Feed · Evitar","−15 HP","Golpe especial no lugar do dano comum") : "") +
       line("Outros atributos","−3 HP") + line("Sem atributo","0 HP");
-    $("#boss-hits").innerHTML = b.hits.map(h=>line(h.title, "−"+h.damage+" HP", h.day ? shortDate(h.day) : "Simulação")).join("") ||
+    $("#boss-hits").innerHTML = b.hits.map(h=>line(h.title, "−"+h.damage+" HP", h.day ? shortDate(h.day)+(h.critical?" · Crítico":"") : "Simulação")).join("") ||
       "<p>O primeiro golpe vai aparecer aqui.</p>";
     if (demo) {
       const buttons = [["weak","Fraqueza −10"],["other","Outro −3"]];
@@ -99,35 +196,39 @@ globalThis.WeeklyBoss = (() => {
         `<button class="btn btn-ghost" type="button" data-sim="${action}" ${!active && !["reset","next"].includes(action) ? "disabled" : ""}>${label}</button>`).join("");
     } else {
       $("#boss-trophies").innerHTML = b.gallery.map(row=>line(name(row),
-        row.won ? "🏆 Vitória" : row.hero_hp === 0 ? "Derrota" : "Fugiu",
-        row.won ? "Derrotado em "+shortDate(row.won)+" · +50 Gold" :
+        row.won ? "🏆 Vitória" : row.hero_hp === 0 || row.lost ? "Derrota" : "Fugiu",
+        row.won ? "Derrotado em "+shortDate(row.won)+" · +"+(row.reward||50)+" Gold" :
           "Semana de "+shortDate(row.week)+" · "+row.hp+" HP restantes"+
           (row.final ? " · Golpe final −"+row.final+" HP" : ""))).join("") ||
         "<p>Vença o primeiro Boss para conquistar seu troféu.</p>";
     }
-    if (!$("#boss-alert").open) BossArt.play($("#boss-art"), b.weakness, !active);
+    if (!$("#boss-alert").open) BossArt.play($("#boss-art"), b.weakness, !active,b.phase);
   }
 
   function notify() {
     if (!canEnter() || !live || demo || !activeUserId || document.hidden || document.querySelector("dialog[open]")) return;
     const last = live.gallery[0];
-    const victory = last?.won && !wasSeen(last,"won") ? last : null;
-    const target = victory || live;
-    const lost = status(live) === "lost";
-    const kind = victory ? "won" : lost ? "lost" : "arrival";
-    if (!victory && (!live.hp || wasSeen(live,kind) || visible)) return;
+    const fallen = dead(live);
+    const victory = !fallen && last?.won && !wasSeen(last,"won") ? last : null;
+    const target = victory || (fallen ? live.gallery.find(r=>r.week===live.death.week_start) : null) || live;
+    const lost = live.hero_hp===0;
+    const kind = victory ? "won" : fallen ? "death" : lost ? "lost" : "arrival";
+    if (wasSeen(target,kind)) return;
+    if (!victory && !fallen && (visible || (live.lost && !lost) || !live.hp)) return;
     const modal = $("#boss-alert");
     modal.classList.toggle("winner", !!victory);
-    $("#boss-alert-signal").textContent = victory ? "Vitória · +50 Gold" : lost ? "Herói derrotado" : "Entidade hostil detectada";
-    $("#boss-alert-title").textContent = name(target);
+    $("#boss-alert-signal").textContent = victory ? "Vitória · +"+(target.reward||50)+" Gold" : lost ? "Herói derrotado" : "Entidade hostil detectada";
+    $("#boss-alert-title").textContent = fallen ? "VOCÊ MORREU" : name(target);
     $("#boss-alert-text").textContent = victory
-      ? "Boss derrotado! Seu troféu está na galeria e os 50 Gold já entraram no saldo."
+      ? "Boss derrotado! Seu troféu está na galeria e os "+(target.reward||50)+" Gold já entraram no saldo."
+      : fallen ? name(target)+" venceu. −"+live.death.gold_lost+" Gold e −"+live.death.xp_lost+
+        " XP. Complete missões de três atributos diferentes para voltar com metade da vida."
       : lost ? "Seu HP chegou a zero. Continue suas missões normalmente. No domingo, você volta com a vida cheia."
       : enemies[target.weakness][1] + " A fraqueza dele é " + practiceNames[target.weakness] + ".";
-    $("#boss-enter").textContent = victory ? "Ver galeria" : "Ver batalha";
+    $("#boss-enter").textContent = victory ? "Ver galeria" : fallen ? "Ver ressurreição" : "Ver batalha";
     modal.showModal();
     markSeen(target,kind);
-    BossArt.play($("#boss-alert-art"),target.weakness);
+    BossArt.play($("#boss-alert-art"),target.weakness,false,target.phase);
   }
 
   const noticeKey = (b,kind) => ["rpg_boss",activeUserId,b.week,kind === "arrival" ? "arrival15" : kind].join("_");
@@ -146,6 +247,7 @@ globalThis.WeeklyBoss = (() => {
   }
 
   function dock() {
+    overview(live);
     const button = $("#btn-dock-boss");
     button.disabled = !canEnter();
     $("#dock-boss-label").textContent = button.disabled ? "NV. 15" : "BOSS";
@@ -157,7 +259,7 @@ globalThis.WeeklyBoss = (() => {
     button.classList.toggle("is-hostile", !!live && status(live) === "active");
     button.classList.toggle("is-won", live?.hp === 0);
     button.setAttribute("aria-label", button.disabled ? "Boss bloqueado até o nível 15" :
-      !live ? "Abrir Boss semanal" : live.hero_hp === 0 ? "Herói derrotado, abrir galeria" :
+      !live ? "Abrir Boss semanal" : status(live)==="lost" ? "Herói derrotado, abrir galeria" :
       live.hp ? "Boss ativo, "+live.hp+" de "+(live.max_hp || 100)+" HP" : "Boss derrotado, abrir galeria");
   }
 
@@ -195,7 +297,7 @@ globalThis.WeeklyBoss = (() => {
       if (!$("#boss-alert").open) BossArt.stop();
       return;
     }
-    if (live) markSeen(live,status(live)==="lost" ? "lost" : "arrival");
+    if (live && !dead(live)) markSeen(live,status(live)==="lost" ? "lost" : "arrival");
     render();
     clock = setInterval(updateClock,30000);
     sync(activeUserId);
@@ -232,6 +334,7 @@ globalThis.WeeklyBoss = (() => {
   }
 
   function bind() {
+    for (const id of ["boss-specials","boss-shop","shop-survival"]) $("#"+id).onclick = performAction;
     const open = () => {
       if (!canEnter()) return;
       showTab("boss");

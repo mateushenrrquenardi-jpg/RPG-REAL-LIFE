@@ -187,6 +187,11 @@ const db = (() => {
     return data;
   }
 
+  async function bossAction(action, day) {
+    const { error } = await client.rpc("boss_action", { action_: action, day_: day });
+    throwOnError(error);
+  }
+
   async function getPracticeAttributes() {
     const { data, error } = await client.rpc("get_practice_attributes");
     throwOnError(error);
@@ -424,7 +429,7 @@ const db = (() => {
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, savePracticeSettings, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
     getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
-    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar, getWeeklyBoss,
+    getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar, getWeeklyBoss, bossAction,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,
   };
 })();

@@ -106,3 +106,34 @@ test("nível 14 não consulta a arena, 15 libera Boss, 16 libera vida e derrota 
   assert(!boss.canEnter());
   assert($("#hero-vitals").hidden);
 });
+
+test("sequência 17 a 21 respeita os desbloqueios e a perda da luta após reviver",async()=>{
+  const nodes={};
+  const $=s=>nodes[s]??={replaceChildren(){},style:{},dataset:{},setAttribute(){},classList:{toggle(){}}};
+  let response, phase;
+  const boss=create({activeUserId:"u",$,clearInterval(){},setInterval(){},clearTimeout(){},setTimeout(){},
+    escapeHtml:String,practiceNames:{forca:"Força"},BossArt:{play:(_canvas,_key,_still,p)=>{phase=p},stop(){}},
+    db:{getWeeklyBoss:()=>response}});
+  for(const level of [17,18,19,20,21]) {
+    response={week:"2026-12-20",ends:"2026-12-27",hp:100,max_hp:500,hero_hp:100,hero_max:200,
+      attacks:[],hits:[],gallery:[],weakness:"forca",reward:62,bonus:{power:1,armor:9,regen:2,prize:12,crit:8},
+      items:[{code:"stone",title:"Pedra",cost:500}],specials:[{slot:1,title:"Caminhada",damage:40}],phase:level>=21?3:undefined};
+    await boss.sync("u",level);
+    if (level===17) boss.tab("boss");
+    assert.equal($("#boss-bonuses").hidden,false);
+    assert.equal($("#boss-specials").hidden,level<19);
+    assert.equal($("#shop-survival").hidden,level<20);
+    assert.equal($("#boss-shop").hidden,level<20);
+    assert.equal(phase,level===21?3:undefined);
+    assert.match($("#boss-gold").textContent,/62 Gold/);
+  }
+  response={...response,hero_hp:0,lost:true,death:{died:"2026-12-23",progress:["forca"]}};
+  await boss.sync("u",21);
+  assert.match($("#hero-recovery").innerHTML,/1\/3/);
+  assert($("#boss-shop").hidden);
+  response={...response,hero_hp:100,death:{...response.death,revived:"2026-12-24"}};
+  await boss.sync("u",21);
+  assert($("#hero-recovery").hidden);
+  assert($("#boss-shop").hidden);
+  assert.equal($("#boss-arena").dataset.result,"lost");
+});

@@ -12,6 +12,9 @@ const practiceNames = { forca: "Força", magia: "Magia", inteligencia: "Intelig�
 let practiceGains = {};
 let activeUserId = null;
 let currentQuestSuggestion = null;
+let suggestionRequest = 0;
+let suggestionQueued = false;
+let savingSuggestionSetting = false;
 let currentQuestDetail = null;
 let lastDockScrollY = 0;
 
@@ -63,6 +66,10 @@ async function loadHero() {
   ]);
   if (userId !== activeUserId) return;
   currentHero = hero;
+  if (!savingSuggestionSetting) {
+    if (hero.daily_suggestions_enabled === false && currentQuestSuggestion) closeQuestSuggestion();
+    renderSuggestionSetting();
+  }
   const exp = Number(hero.exp_atual), need = Number(hero.exp_necessaria);
   const expFill = $("#exp-fill");
   const expVal = $("#exp-val");
@@ -358,27 +365,92 @@ function suggestionTypeLabel(type) {
   return "Side Quest";
 }
 
-function closeQuestSuggestion() {
-  currentQuestSuggestion = null;
-  const modal = $("#quest-suggestion-modal");
-  if (modal?.close) modal.close();
-  else modal?.removeAttribute("open");
+function renderSuggestionSetting() {
+  const toggle = $("#daily-signal-enabled");
+  if (!toggle) return;
+  toggle.disabled = savingSuggestionSetting || !currentHero;
+  if (!savingSuggestionSetting) toggle.checked = currentHero?.daily_suggestions_enabled !== false;
+  $("#daily-signal-state").textContent = savingSuggestionSetting ? "Salvando preferência…" :
+    toggle.checked ? "Ativada. Uma sugestão na primeira abertura de cada dia, no horário de Manaus." :
+      "Desativada. Suas missões e os avisos de batalha continuam iguais.";
+  $("#review-daily-signal").hidden = savingSuggestionSetting || !toggle.checked || !currentQuestSuggestion;
 }
 
-async function checkQuestSuggestion() {
+function closeQuestSuggestion() {
+  suggestionRequest++;
+  suggestionQueued = false;
+  currentQuestSuggestion = null;
+  const modal = $("#quest-suggestion-modal");
+  if (modal?.open) modal.close();
+  renderSuggestionSetting();
+}
+
+function showQueuedSuggestion() {
+  const suggestion = currentQuestSuggestion;
+  if (!suggestionQueued || !suggestion || document.hidden || document.querySelector("dialog[open]")) return;
+  if (suggestion.suggested_on !== currentManausDayKey() || currentHero?.daily_suggestions_enabled === false) {
+    closeQuestSuggestion();
+    return;
+  }
+  suggestionQueued = false;
+  $("#suggestion-name").textContent = suggestion.name;
+  $("#suggestion-description").textContent = suggestion.description;
+  $("#suggestion-type").textContent = suggestionTypeLabel(suggestion.quest_type);
+  for (const [id, value] of [
+    ["reason", suggestion.reason],
+    ["duration", suggestion.minutes && suggestion.minutes + " min"],
+    ["practice", practiceNames[suggestion.practice_attribute]],
+  ]) {
+    const el = $("#suggestion-" + id);
+    el.textContent = value || "";
+    el.hidden = !value;
+  }
+  $("#quest-suggestion-modal").showModal();
+}
+
+async function checkQuestSuggestion(review = false) {
+  if (!activeUserId || savingSuggestionSetting || currentHero?.daily_suggestions_enabled === false) return;
+  const request = ++suggestionRequest;
   try {
     const suggestion = await db.getDailyQuestSuggestion();
-    if (!suggestion || suggestion.status !== "pending") return;
+    if (request !== suggestionRequest || currentHero?.daily_suggestions_enabled === false) return;
+    if (!suggestion || suggestion.status !== "pending") {
+      closeQuestSuggestion();
+      if (review) toast("Não há sugestão pendente para hoje.");
+      return;
+    }
     currentQuestSuggestion = suggestion;
-    $("#suggestion-name").textContent = suggestion.name;
-    $("#suggestion-description").textContent = suggestion.description;
-    $("#suggestion-type").textContent = suggestionTypeLabel(suggestion.quest_type);
-    const modal = $("#quest-suggestion-modal");
-    if (modal.showModal) modal.showModal();
-    else modal.setAttribute("open", "");
+    renderSuggestionSetting();
+    suggestionQueued = review || suggestion.first_open;
+    showQueuedSuggestion();
   } catch (error) {
     console.warn("Não foi possível carregar a proposta diária.", error);
+    if (review) toast("Não foi possível abrir a sugestão. Tente de novo.");
   }
+}
+
+async function toggleDailySuggestion(event) {
+  if (savingSuggestionSetting || !currentHero || !activeUserId) return;
+  const userId = activeUserId;
+  const enabled = event.currentTarget.checked;
+  savingSuggestionSetting = true;
+  suggestionRequest++;
+  renderSuggestionSetting();
+  try {
+    const saved = await db.setDailySuggestionsEnabled(enabled);
+    if (activeUserId !== userId) return;
+    currentHero.daily_suggestions_enabled = saved;
+    if (!saved) closeQuestSuggestion();
+  } catch (error) {
+    if (activeUserId === userId) toast("Não foi possível salvar a preferência. Tente novamente.");
+    return;
+  } finally {
+    if (activeUserId === userId) {
+      savingSuggestionSetting = false;
+      renderSuggestionSetting();
+    }
+  }
+  if (enabled) await checkQuestSuggestion();
 }
 
 async function acceptQuestSuggestion(event) {
@@ -1926,7 +1998,11 @@ async function login(event) {
 
 async function boot(session) {
   const root = document.documentElement;
-  if (activeUserId !== session?.user.id) globalThis.WeeklyBoss?.reset();
+  if (activeUserId !== session?.user.id) {
+    savingSuggestionSetting = false;
+    closeQuestSuggestion();
+    globalThis.WeeklyBoss?.reset();
+  }
   if (!session) {
     activeUserId = null;
     currentHero = null;
@@ -2022,9 +2098,11 @@ function bind() {
   const checkDay = async () => {
     if (document.hidden || !activeUserId || !panelDay || panelDay === currentManausDayKey()) return;
     const before = currentHero;
+    closeQuestSuggestion();
     if (currentQuestDetail) closeQuestDetails();
     await refresh();
     if (before && currentHero) showLevelUp(before, currentHero, "Fechamento das diárias");
+    await checkQuestSuggestion();
   };
   document.addEventListener("visibilitychange", checkDay);
   setInterval(checkDay, 30000);
@@ -2116,6 +2194,10 @@ function bind() {
 
   $("#btn-accept-suggestion").onclick = acceptQuestSuggestion;
   $("#btn-dismiss-suggestion").onclick = dismissQuestSuggestion;
+  $("#daily-signal-enabled").onchange = toggleDailySuggestion;
+  $("#review-daily-signal").onclick = () => checkQuestSuggestion(true);
+  document.addEventListener("close", showQueuedSuggestion, true);
+  document.addEventListener("visibilitychange", showQueuedSuggestion);
   $("#btn-close-detail-modal").onclick = closeQuestDetails;
   $("#btn-detail-edit").onclick = () => {
     if (!currentQuestDetail) return;

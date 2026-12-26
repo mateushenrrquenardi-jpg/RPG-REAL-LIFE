@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261221-perfil">
+  <link rel="stylesheet" href="styles.css?v=20261225-signals">
   <link rel="stylesheet" href="boss.css?v=20261225-36">
   <script>
     (function() {
@@ -507,6 +507,14 @@
           <p class="state-text config-info-text">Banco PostgreSQL no Supabase. Conta atual: <strong id="account-email"></strong></p>
         </div>
 
+        <section class="daily-signal-setting" aria-label="Sugestão de missão">
+          <label for="daily-signal-enabled">
+            <span>Sugestão diária de missão</span>
+            <input id="daily-signal-enabled" type="checkbox" role="switch" aria-describedby="daily-signal-state" disabled>
+          </label>
+          <p id="daily-signal-state" role="status">Carregando preferência…</p>
+          <button type="button" id="review-daily-signal" class="btn btn-ghost" hidden>Rever sugestão de hoje</button>
+        </section>
         <div class="config-actions">
           <button id="btn-toggle-theme-config" class="btn btn-config btn-config-theme" type="button">
             // PROTOCOLO: MUDAR P/ MODO CLARO
@@ -649,16 +657,18 @@
 
   <dialog id="quest-suggestion-modal" class="modal-dialog suggestion-modal" aria-labelledby="suggestion-name">
     <div class="modal-content panel">
-      <div class="suggestion-signal"><span></span>SINAL DE QUEST OPCIONAL</div>
+      <div class="suggestion-signal"><span></span>MISSÃO DO DIA · OPCIONAL</div>
       <h2 id="suggestion-name">Carregando proposta...</h2>
+      <p id="suggestion-reason" hidden></p>
       <p id="suggestion-description" class="suggestion-description"></p>
       <div class="suggestion-meta">
         <span id="suggestion-type" class="badge"></span>
-        <span class="badge">RECOMPENSA: +10 EXP · +3 GOLD</span>
+        <span id="suggestion-practice" class="badge" hidden></span>
+        <span id="suggestion-duration" class="badge" hidden></span>
       </div>
-      <p class="suggestion-note">Você decide: adote a quest para sua lista ou dispense a proposta de hoje.</p>
+      <p class="suggestion-note">Ao concluir, você ganha <strong>+10 EXP · +3 GOLD</strong>.</p>
       <div class="btn-pair-grid">
-        <button id="btn-accept-suggestion" class="btn btn-secondary" type="button">Adotar Quest</button>
+        <button id="btn-accept-suggestion" class="btn btn-secondary" type="button">Aceitar missão</button>
         <button id="btn-dismiss-suggestion" class="btn btn-ghost" type="button">Dispensar hoje</button>
       </div>
     </div>
@@ -1082,9 +1092,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261225-36"></script>
+  <script src="db.js?v=20261225-signals"></script>
   <script src="js/boss-art.js?v=20261225-36"></script>
   <script src="js/boss.js?v=20261225-36"></script>
-  <script src="app.js?v=20261225-36"></script>
+  <script src="app.js?v=20261225-signals"></script>
 </body>
 </html>

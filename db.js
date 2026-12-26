@@ -263,6 +263,12 @@ const db = (() => {
     return { success: true, result: data };
   }
 
+  async function setDailySuggestionsEnabled(enabled) {
+    const { data, error } = await client.rpc("set_daily_suggestions_enabled", { p_enabled: enabled });
+    throwOnError(error);
+    return data;
+  }
+
   async function getDailyQuestSuggestion() {
     const { data, error } = await client.rpc("get_daily_quest_suggestion");
     throwOnError(error);
@@ -428,7 +434,7 @@ const db = (() => {
     signUp, signIn, signOut, getSession, onAuthChange,
     getHero, getQuests, getHistorico, getGoldHistory, getCustomRewards, getHeroOverview, getPracticeAttributes, savePracticeSettings, setQuestPracticeAttribute, addCustomReward, deleteCustomReward, redeemReward, addQuest, updateQuest, updateQuestProgress, completeQuest,
     deleteQuest, saveDailyQuest, setDailyFailure, addDailyMeterProgress, resetDailies, resetAll, exportAll,
-    getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion,
+    getDailyQuestSuggestion, acceptQuestSuggestion, dismissQuestSuggestion, setDailySuggestionsEnabled,
     getCleanDate, setCleanDate, getCleanDateLogs, getAvatar, getOriginalAvatar, setAvatar, getWeeklyBoss, bossAction,
     getLifeGoals, saveLifeGoal, deleteLifeGoal,
   };

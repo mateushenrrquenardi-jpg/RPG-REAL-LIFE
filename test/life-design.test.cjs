@@ -100,3 +100,72 @@ test("formulário mantém vínculos na edição e preenche a superior ao criar u
   assert.equal(node("#lg-horizon").value, "submeta");
   assert.equal(node("#lg-quest").value, "");
 });
+
+const visitQuest = {id:"visit", tipo:"diaria", nome:"Rever prioridades", life_design_daily:true, status:"ativa"};
+
+function visitFixture() {
+  const {app, node} = lifeDesign();
+  const events = [];
+  const daily = {...visitQuest};
+  vm.runInContext('activeUserId = "user"; toast = () => {}; refresh = async () => {};', app);
+  app.db.getQuests = async () => [{...daily, id:"other", nome:"Consulta ao Life Design", life_design_daily:false}, {...daily}];
+  app.db.resetDailies = async () => { events.push("reset"); daily.status = "ativa"; };
+  app.db.completeQuest = async id => {
+    events.push(id);
+    daily.status = "concluida";
+    return {hero:{gold:7}};
+  };
+  return {app, node, daily, events};
+}
+
+test("só a consulta abre Life Design em vez de oferecer conclusão manual", () => {
+  const {app} = lifeDesign();
+  for (const detail of [true, false]) {
+    assert.match(app.primaryAction(visitQuest, detail), /data-action="open-life"/);
+  }
+  assert.match(app.primaryAction({...visitQuest, status:"concluida"}), /disabled/);
+  assert.match(app.primaryAction({...visitQuest, life_design_daily:false}), /data-action="complete"/);
+  assert.doesNotMatch(app.primaryAction({...visitQuest, tipo:"principal"}), /open-life/);
+});
+
+test("só a visita explícita registra a consulta, uma vez por dia de Manaus", async () => {
+  const {app, events} = visitFixture();
+  app.currentManausDayKey = () => "2026-12-26";
+  await app.loadLifeDesign();
+  assert.deepEqual(events, []);
+  await app.loadLifeDesign({visit:true});
+  await app.loadLifeDesign({visit:true});
+  assert.deepEqual(events, ["reset","visit"]);
+  app.currentManausDayKey = () => "2026-12-27";
+  await app.loadLifeDesign({visit:true});
+  assert.deepEqual(events, ["reset","visit","reset","visit"]);
+});
+
+test("toques repetidos durante a gravação não enviam outra conclusão", async () => {
+  const {app, events} = visitFixture();
+  let finish, start;
+  const started = new Promise(resolve => { start = resolve; });
+  app.db.completeQuest = id => {
+    events.push(id);
+    start();
+    return new Promise(resolve => { finish = resolve; });
+  };
+  const first = app.loadLifeDesign({visit:true});
+  await started;
+  await app.loadLifeDesign({visit:true});
+  finish({hero:{gold:7}});
+  await first;
+  assert.deepEqual(events, ["reset","visit"]);
+});
+
+test("erro ao abrir, troca de conta e missão ausente não geram recompensa", async () => {
+  const {app, node, events} = visitFixture();
+  app.db.getLifeGoals = async () => { throw Error("offline"); };
+  await app.loadLifeDesign({visit:true});
+  assert.match(node("#life-goals").innerHTML, /life-retry/);
+  app.db.getLifeGoals = async () => { vm.runInContext('activeUserId = "other"', app); return []; };
+  await app.loadLifeDesign({visit:true});
+  app.db.getQuests = async () => [];
+  await app.loadLifeDesign({visit:true});
+  assert.deepEqual(events, ["reset"]);
+});

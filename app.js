@@ -286,17 +286,32 @@ function openLifeDetails(id) {
   modal.scrollTop = 0;
 }
 
-async function loadLifeDesign() {
+const pendingLifeVisits = new Set();
+
+async function loadLifeDesign({ visit = false } = {}) {
   const request = ++lifeRequest;
   const owner = activeUserId;
   const list = $("#life-goals");
   list.innerHTML = '<p class="state-text">Carregando metas…</p>';
   try {
+    if (visit) await syncDay();
+    if (owner !== activeUserId || request !== lifeRequest) return;
     const [goals, quests] = await Promise.all([db.getLifeGoals(), db.getQuests()]);
     if (owner !== activeUserId || request !== lifeRequest) return;
     loadedLifeGoals = goals;
     lifeQuestNames = new Map(quests.map(q => [q.id, q.nome]));
     list.innerHTML = lifeSectionsHtml(goals);
+    if (visit && owner) {
+      const daily = quests.find(q => isLifeDaily(q) && q.status === "ativa");
+      if (daily && !pendingLifeVisits.has(daily.id)) {
+        pendingLifeVisits.add(daily.id);
+        try {
+          await completeQuest(daily.id, null, daily);
+        } finally {
+          pendingLifeVisits.delete(daily.id);
+        }
+      }
+    }
   } catch (error) {
     if (owner !== activeUserId || request !== lifeRequest) return;
     list.innerHTML = '<button type="button" class="btn btn-ghost" data-action="life-retry">Tentar novamente</button>';
@@ -736,7 +751,7 @@ function linkedDailyQuestName(quest) {
 
 function populateLinkedDailySelect(selectEl, selectedId = "") {
   if (!selectEl) return;
-  const dailies = loadedQuests.filter((q) => q.tipo === "diaria" && !avoids(q));
+  const dailies = loadedQuests.filter((q) => q.tipo === "diaria" && !avoids(q) && !isLifeDaily(q));
   const currentVal = selectedId ? String(selectedId) : "";
   selectEl.innerHTML = [
     '<option value="">Nenhuma (manual)</option>',
@@ -747,6 +762,10 @@ function populateLinkedDailySelect(selectEl, selectedId = "") {
 
 function avoids(quest) {
   return quest.tipo === "diaria" && Boolean(quest.avoid_next_on);
+}
+
+function isLifeDaily(quest) {
+  return quest?.tipo === "diaria" && quest.life_design_daily === true && !avoids(quest);
 }
 
 function dailySortGroup(quest) {
@@ -765,6 +784,9 @@ function statusBadge(quest) {
 function primaryAction(quest, detail = false) {
   const id = escapeHtml(quest.id);
   if (quest.status === "concluida") return detail ? "" : '<button type="button" class="btn btn-complete" disabled>Feita</button>';
+  if (isLifeDaily(quest)) {
+    return '<button type="button" class="btn btn-complete" data-action="open-life">Abrir Life Design</button>';
+  }
   if (avoids(quest)) {
     const state = quest.avoidance;
     if (!state) return '<button class="btn" disabled>Atualize o painel</button>';
@@ -1191,6 +1213,8 @@ function openEditModal(id) {
   $("#edit-q-nome").value = quest.nome;
   $("#edit-q-descricao").value = quest.descricao || "";
   $("#edit-q-tipo").value = quest.tipo;
+  $("#edit-q-tipo").disabled = isLifeDaily(quest);
+  $("#edit-q-mode").disabled = isLifeDaily(quest);
   $("#edit-q-mode").value = avoids(quest) ? "avoid" : "do";
   $("#edit-q-practice-atrib").value = quest.practice_attribute || "";
   $("#edit-q-semanal").value = String(quest.weekly_target || 7);
@@ -1862,18 +1886,19 @@ function showLevelUp(before, after, questName) {
   return true;
 }
 
-async function completeQuest(id, button) {
+async function completeQuest(id, button, quest = loadedQuests.find(q => String(q.id) === String(id))) {
+  const owner = activeUserId;
   busy(button, true);
   try {
-    const quest = loadedQuests.find((q) => String(q.id) === String(id));
     const isDaily = quest && quest.tipo === "diaria";
     const isSide = quest && quest.tipo === "side";
     const previousHero = currentHero;
     const prevGold = currentHero ? Number(currentHero.gold || 0) : 0;
     const result = await db.completeQuest(id);
+    if (owner !== activeUserId) return;
     const leveledUp = showLevelUp(previousHero, result.hero, quest?.nome);
     await refresh();
-    if (leveledUp) return;
+    if (leveledUp || owner !== activeUserId) return;
 
     const newGold = Number(result.hero.gold || 0);
     const goldGained = Math.max(0, newGold - prevGold);
@@ -1884,10 +1909,18 @@ async function completeQuest(id, button) {
     } else {
       const expEarned = isDaily || isSide ? 10 : 30;
       const goldBonus = goldGained > 0 ? ` • +${goldGained} GOLD` : "";
-      toast(`Quest concluída: +${expEarned} EXP${goldBonus}`);
+      const message = isLifeDaily(quest) ? "Consulta ao Life Design registrada" : "Quest concluída";
+      toast(`${message}: +${expEarned} EXP${goldBonus}`);
     }
   } catch (error) {
-    toast(error.message);
+    if (owner !== activeUserId) return;
+    if (isLifeDaily(quest)) {
+      // Outra aba pode ter concluído a mesma diária enquanto as metas carregavam.
+      await refresh();
+      if (owner === activeUserId && !loadedQuests.some(q => q.id === id && q.status === "concluida")) {
+        toast("Não foi possível registrar a consulta. Toque em LIFE para tentar novamente.");
+      }
+    } else toast(error.message);
   } finally {
     busy(button, false);
   }
@@ -2028,7 +2061,7 @@ function bindSystemDock() {
 
   lifeDesignButton.onclick = () => {
     showTab("life-design");
-    loadLifeDesign();
+    loadLifeDesign({ visit: true });
     dock.classList.remove("is-hidden");
     $(".tabs").scrollIntoView({block: "start"});
     lastDockScrollY = window.scrollY;
@@ -2250,7 +2283,7 @@ function bind() {
         $(".tabs").scrollIntoView({block: "start"});
       }
       if (tab.dataset.tab === "loja") loadShop();
-      if (tab.dataset.tab === "life-design") loadLifeDesign();
+      if (tab.dataset.tab === "life-design") loadLifeDesign({ visit: true });
     }
   };
 
@@ -2276,7 +2309,11 @@ function bind() {
     else if (button.dataset.action === "delete-custom-reward") removeCustomReward(button);
     else if (button.dataset.action === "life-details") openLifeDetails(button.dataset.id);
     else if (button.dataset.action === "life-add") openLifeGoalModal(null, button.dataset.horizon);
-    else if (button.dataset.action === "life-retry") loadLifeDesign();
+    else if (button.dataset.action === "open-life") {
+      if (currentQuestDetail) closeQuestDetails();
+      $("#btn-dock-life-design").click();
+    }
+    else if (button.dataset.action === "life-retry") loadLifeDesign({ visit: true });
   };
 
   $("#custom-reward-form").onsubmit = createCustomReward;

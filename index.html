@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261225-signals">
+  <link rel="stylesheet" href="styles.css?v=20261225-settings">
   <link rel="stylesheet" href="boss.css?v=20261225-36">
   <script>
     (function() {
@@ -44,8 +44,6 @@
     .shop-balance-line { font-size: 15px; color: var(--amber); letter-spacing: 0.12em; margin-bottom: 8px; }
     .shop-balance-value { font-weight: 700; color: #fff4d1; }
     .shop-empty-text { padding: 0; max-width: 340px; margin: 0 auto; }
-    .config-info-text { padding: 0 0 12px; }
-    .config-log-margin { margin-top: 18px; }
     .avatar-modal-body { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; }
   </style>
 </head>
@@ -98,14 +96,14 @@
                 <span class="theme-toggle-icon" aria-hidden="true"><svg class="cyber-theme-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="3.2" stroke-width="1.4"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><line x1="8" y1="1" x2="8" y2="3.2" stroke-width="1.4" stroke-linecap="round"/><line x1="8" y1="12.8" x2="8" y2="15" stroke-width="1.4" stroke-linecap="round"/><line x1="1" y1="8" x2="3.2" y2="8" stroke-width="1.4" stroke-linecap="round"/><line x1="12.8" y1="8" x2="15" y2="8" stroke-width="1.4" stroke-linecap="round"/><line x1="3" y1="3" x2="4.5" y2="4.5" stroke-width="1.2" stroke-linecap="round"/><line x1="11.5" y1="11.5" x2="13" y2="13" stroke-width="1.2" stroke-linecap="round"/><line x1="3" y1="13" x2="4.5" y2="11.5" stroke-width="1.2" stroke-linecap="round"/><line x1="11.5" y1="4.5" x2="13" y2="3" stroke-width="1.2" stroke-linecap="round"/></svg></span>
                 <span class="theme-toggle-text">CLARO</span>
               </button>
-              <div class="gold-badge" aria-label="Saldo de Gold" style="display: none;" hidden>
-                <strong id="hero-gold" class="gold-val">0</strong>
-                <span class="gold-label">GOLD</span>
-              </div>
             </div>
           </div>
           <h1>Mateus</h1>
           <p id="hero-class" class="hero-class">// Carregando...</p>
+          <div id="hero-balance" class="gold-badge" hidden>
+            <strong id="hero-gold" class="gold-val">0</strong>
+            <span class="gold-label">GOLD</span>
+          </div>
         </div>
       </div>
 
@@ -465,9 +463,10 @@
       <section class="panel" aria-label="Loja de Recompensas">
         <div class="panel-header">
           <div>
-            <h2>Loja de Recompensas</h2>
+            <h2>Loja de recompensas</h2>
             <p class="shop-balance-line">// SALDO DISPONÍVEL: <strong id="shop-gold" class="shop-balance-value">0</strong> GOLD</p>
           </div>
+          <button type="button" class="btn btn-ghost" id="btn-back-config">Voltar</button>
         </div>
         <div id="shop-categories" class="shop-categories" aria-label="Categorias da loja"></div>
       </section>
@@ -497,56 +496,76 @@
       </section>
     </section>
 
-    <section id="tab-config" class="tab-panel">
-      <section class="panel" aria-label="Configurações">
-        <div class="panel-header">
-          <h2>Configurações</h2>
-        </div>
+    <section id="tab-config" class="tab-panel" aria-labelledby="settings-title">
+      <h2 id="settings-title">Configurações</h2>
+      <section class="settings-group" aria-labelledby="settings-panel-title">
+        <h3 id="settings-panel-title">Preferências</h3>
+        <label class="setting-row" for="btn-toggle-theme-config">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          <span class="setting-copy"><strong>Modo claro</strong></span>
+          <input type="checkbox" role="switch" class="setting-switch" id="btn-toggle-theme-config" aria-label="Modo claro">
+        </label>
+        <label class="setting-row" for="daily-signal-enabled">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7Z"/></svg>
+          <span class="setting-copy"><strong>Sugestão diária de missão</strong><small id="daily-signal-state" role="status">Carregando preferência…</small></span>
+          <input type="checkbox" role="switch" class="setting-switch" id="daily-signal-enabled" aria-label="Sugestão diária de missão" aria-describedby="daily-signal-state" disabled>
+        </label>
+        <button type="button" id="review-daily-signal" class="btn btn-ghost" hidden>Rever sugestão de hoje</button>
+        <label class="setting-row" for="show-hero-gold">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></svg>
+          <span class="setting-copy"><strong>Gold no painel</strong><small>Exibir o saldo abaixo do seu título.</small></span>
+          <input type="checkbox" role="switch" class="setting-switch" id="show-hero-gold" aria-label="Gold no painel">
+        </label>
+        <label class="setting-row" for="show-practice-values">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M4 7h9M4 12h5M4 17h12" opacity=".45"/><path d="M4 7h9M4 12h5M4 17h12" stroke-width="3"/></svg>
+          <span class="setting-copy"><strong>Valores dos atributos</strong><small>Mostrar os pontos junto às barras.</small></span>
+          <input type="checkbox" role="switch" class="setting-switch" id="show-practice-values" aria-label="Valores dos atributos">
+        </label>
+      </section>
 
-        <div class="config-info">
-          <p class="state-text config-info-text">Banco PostgreSQL no Supabase. Conta atual: <strong id="account-email"></strong></p>
-        </div>
-
-        <section class="daily-signal-setting" aria-label="Sugestão de missão">
-          <label for="daily-signal-enabled">
-            <span>Sugestão diária de missão</span>
-            <input id="daily-signal-enabled" type="checkbox" role="switch" aria-describedby="daily-signal-state" disabled>
-          </label>
-          <p id="daily-signal-state" role="status">Carregando preferência…</p>
-          <button type="button" id="review-daily-signal" class="btn btn-ghost" hidden>Rever sugestão de hoje</button>
+      <section class="settings-group" aria-labelledby="settings-hero-title">
+        <h3 id="settings-hero-title">Herói</h3>
+        <button type="button" class="setting-row" id="btn-change-avatar" aria-haspopup="dialog">
+          <img id="config-avatar" class="setting-icon" src="assets/avatar-placeholder.svg" alt="">
+          <span class="setting-copy"><strong>Alterar foto de perfil</strong><small>Foto, GIF ou avatar original.</small></span>
+        </button>
+        <button type="button" class="setting-row" id="btn-edit-practice" aria-haspopup="dialog">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h5m4 0h7"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+          <span class="setting-copy"><strong>Editar atributos</strong><small>Ajustar saldos e ganhos por missão.</small></span>
+        </button>
+        <button type="button" class="setting-row" id="btn-open-shop" aria-controls="tab-loja">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7Zm4 2V6a4 4 0 0 1 8 0v3"/></svg>
+          <span class="setting-copy"><strong>Loja de recompensas</strong><small>Resgates, contratos e extrato de Gold.</small></span>
+        </button>
+        <button type="button" class="setting-row" id="btn-toggle-log" aria-controls="config-log-section" aria-expanded="false">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11A9 9 0 1 1 5 18M3 5v6h6m3-4v6l3 2"/></svg>
+          <span class="setting-copy"><strong>Histórico de atividades</strong><small>Últimas 50 conclusões.</small></span>
+        </button>
+        <section id="config-log-section" aria-label="Histórico de atividades" hidden>
+          <div id="hist-list" class="history-list" aria-live="polite"></div>
         </section>
-        <div class="config-actions">
-          <button id="btn-toggle-theme-config" class="btn btn-config btn-config-theme" type="button">
-            // PROTOCOLO: MUDAR P/ MODO CLARO
-          </button>
-          <button id="btn-change-avatar" class="btn btn-config btn-config-avatar" type="button">
-            🖼️ Alterar Foto de Perfil
-          </button>
-          <button id="btn-edit-practice" class="btn btn-config btn-config-practice" type="button" aria-haspopup="dialog">
-            ✎ Editar atributos
-          </button>
-          <button id="btn-toggle-log" class="btn btn-config btn-config-log" type="button">
-            📜 Ver Log de batalhas
-          </button>
-          <button id="btn-export" class="btn btn-config btn-config-export" type="button">
-            &#8681; Exportar dados (JSON)
-          </button>
-          <button id="btn-reset-data" class="btn btn-config btn-config-reset" type="button">
-            &#10005; Resetar tudo
-          </button>
-          <button id="btn-logout" class="btn btn-config btn-config-logout" type="button">
-            &#10140; Sair da conta
-          </button>
-        </div>
+      </section>
 
-        <section id="config-log-section" class="panel log-panel config-log-margin" style="display: none;" aria-label="Histórico">
-          <div class="panel-header">
-            <h2>Log de batalhas</h2>
+      <section class="settings-group" aria-labelledby="settings-account-title">
+        <h3 id="settings-account-title">Conta e dados</h3>
+        <button type="button" class="setting-row" id="btn-export">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          <span class="setting-copy"><strong>Exportar dados</strong><small>Baixar uma cópia em JSON.</small></span>
+        </button>
+        <button type="button" class="setting-row" id="btn-logout">
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6m4-13 5 5-5 5M8 12h11"/></svg>
+          <span class="setting-copy"><strong>Sair da conta</strong><small><span id="account-email"></span></small></span>
+        </button>
+        <details id="reset-settings">
+          <summary class="setting-row">
+            <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Zm0 7v4m0 3v.2"/></svg>
+            <span class="setting-copy"><strong>Reiniciar progresso</strong></span>
+          </summary>
+          <div>
+            <p>Essa ação apaga o progresso do herói, as missões e o histórico. Exporte seus dados antes de continuar.</p>
+            <button type="button" class="btn btn-delete" id="btn-reset-data">Resetar tudo</button>
           </div>
-          <div id="hist-list" class="history-list">
-            <p class="state-text">Carregando registros...</p>
-          </div>
-        </section>
+        </details>
       </section>
     </section>
 
@@ -1095,6 +1114,6 @@
   <script src="db.js?v=20261225-signals"></script>
   <script src="js/boss-art.js?v=20261225-36"></script>
   <script src="js/boss.js?v=20261225-36"></script>
-  <script src="app.js?v=20261225-signals"></script>
+  <script src="app.js?v=20261225-settings"></script>
 </body>
 </html>

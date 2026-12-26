@@ -110,7 +110,8 @@ function renderPractice(practiceAttributes) {
 async function openPracticeEditor() {
   const button = $("#btn-edit-practice");
   const userId = activeUserId;
-  busy(button, true, "Carregando...");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   try {
     const before = await db.getPracticeAttributes();
     if (userId !== activeUserId) return;
@@ -128,7 +129,8 @@ async function openPracticeEditor() {
   } catch (error) {
     toast(error.message || "Não foi possível carregar os atributos.");
   } finally {
-    busy(button, false);
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 }
 
@@ -160,6 +162,8 @@ async function savePracticeEditor(event, before, userId) {
 function renderAvatar(avatar) {
   const defaultAvatar = "assets/avatar-placeholder.svg?v=20260921-1";
   const currentAvatarSrc = avatar || defaultAvatar;
+  const configAvatar = $("#config-avatar");
+  if (configAvatar) configAvatar.src = currentAvatarSrc;
   const heroAvatar = $("#hero-avatar");
   if (heroAvatar) {
     heroAvatar.src = currentAvatarSrc;
@@ -371,8 +375,8 @@ function renderSuggestionSetting() {
   toggle.disabled = savingSuggestionSetting || !currentHero;
   if (!savingSuggestionSetting) toggle.checked = currentHero?.daily_suggestions_enabled !== false;
   $("#daily-signal-state").textContent = savingSuggestionSetting ? "Salvando preferência…" :
-    toggle.checked ? "Ativada. Uma sugestão na primeira abertura de cada dia, no horário de Manaus." :
-      "Desativada. Suas missões e os avisos de batalha continuam iguais.";
+    toggle.checked ? "Na primeira abertura do dia, pelo horário de Manaus." :
+      "Desativada para esta conta.";
   $("#review-daily-signal").hidden = savingSuggestionSetting || !toggle.checked || !currentQuestSuggestion;
 }
 
@@ -502,7 +506,15 @@ function renderShop(products, customRewards, transactions) {
   if (customList) customList.innerHTML = customRewards.length ? customRewards.map((reward) => rewardCardHtml(reward, { custom: true })).join("") : `<p class="state-text">Nenhum contrato personalizado ativo.</p>`;
   renderGoldHistory(transactions);
 }
-async function loadShop() { try { const [customRewards, transactions] = await Promise.all([db.getCustomRewards(), db.getGoldHistory(50)]); renderShop(SHOP_PRODUCTS, customRewards, transactions); } catch (error) { toast(error.message || "Erro ao carregar a loja."); } }
+async function loadShop() {
+  const userId = activeUserId;
+  try {
+    const [customRewards, transactions] = await Promise.all([db.getCustomRewards(), db.getGoldHistory(50)]);
+    if (userId === activeUserId) renderShop(SHOP_PRODUCTS, customRewards, transactions);
+  } catch (error) {
+    if (userId === activeUserId) toast(error.message || "Erro ao carregar a loja.");
+  }
+}
 async function redeemShopReward(button) {
   const customId = button.dataset.customId, product = customId ? (await db.getCustomRewards()).find((item) => String(item.id) === String(customId)) : SHOP_PRODUCTS.find((item) => item.id === button.dataset.productId);
   if (!product) return toast("Recompensa não encontrada.");
@@ -512,10 +524,21 @@ async function redeemShopReward(button) {
   try { const result = await db.redeemReward({ name, category: product.category || "Custom", goldPrice: price, description: product.description, realValue: product.realValue ?? product.real_value, rarity: product.rarity, customRewardId: customId || null }); await loadHero(); await loadShop(); toast(`${name} resgatado. Saldo atual: ${formatGold(result.gold)} GOLD.`); } catch (error) { toast(error.message || "Não foi possível resgatar a recompensa."); } finally { busy(button, false); }
 }
 async function createCustomReward(event) {
+  const form = event.currentTarget;
   event.preventDefault(); const button = event.submitter || $("#custom-reward-form button[type=submit]"), name = $("#custom-reward-name").value.trim(), description = $("#custom-reward-description").value.trim(), rawPrice = $("#custom-reward-gold-price").value, rawRealValue = $("#custom-reward-real-value").value, goldPrice = Number(rawPrice), realValue = rawRealValue === "" ? null : Number(rawRealValue);
   if (!name || !rawPrice || !Number.isInteger(goldPrice) || goldPrice <= 0) return toast("Informe nome e um preço inteiro em GOLD maior que zero.");
   if (realValue != null && (!Number.isFinite(realValue) || realValue < 0)) return toast("Informe um valor real estimado válido.");
-  busy(button, true); try { await db.addCustomReward({ name, description, realValue, goldPrice, rarity: $("#custom-reward-rarity").value }); event.currentTarget.reset(); await loadShop(); toast("Custom Contract criado."); } catch (error) { toast(error.message || "Erro ao criar contrato."); } finally { busy(button, false); }
+  busy(button, true);
+  try {
+    await db.addCustomReward({ name, description, realValue, goldPrice, rarity: $("#custom-reward-rarity").value });
+    form.reset();
+    await loadShop();
+    toast("Contrato criado.");
+  } catch (error) {
+    toast(error.message || "Erro ao criar contrato.");
+  } finally {
+    busy(button, false);
+  }
 }
 async function removeCustomReward(button) { if (!confirm("Remover este Custom Contract? Isso não altera o saldo de GOLD.")) return; busy(button, true, "Removendo..."); try { await db.deleteCustomReward(button.dataset.customId); await loadShop(); toast("Contrato removido."); } catch (error) { toast(error.message || "Erro ao remover contrato."); } finally { busy(button, false); } }
 
@@ -1865,8 +1888,10 @@ function formatDate(value) {
 }
 
 async function loadHistory() {
+  const userId = activeUserId;
   try {
     const rows = await db.getHistorico(50);
+    if (userId !== activeUserId) return;
     $("#hist-list").innerHTML = rows.length
       ? rows
           .slice(0, 50)
@@ -1901,7 +1926,7 @@ async function exportData() {
 }
 
 async function resetData() {
-  if (!confirm("ATENCAO: Isso apagara seu heroi, quests e log. Deseja continuar?")) return;
+  if (!confirm("Apagar o progresso do herói, as missões e o histórico? Essa ação não pode ser desfeita.")) return;
   try {
     await db.resetAll();
     await refresh();
@@ -2000,6 +2025,16 @@ async function boot(session) {
   const root = document.documentElement;
   if (activeUserId !== session?.user.id) {
     savingSuggestionSetting = false;
+    if ($("#reset-settings")) $("#reset-settings").open = false;
+    for (const id of ["shop-categories", "gold-history-list", "custom-rewards-list"]) {
+      $("#" + id)?.replaceChildren();
+    }
+    $("#custom-reward-form")?.reset();
+    if ($("#config-log-section")) {
+      $("#config-log-section").hidden = true;
+      $("#btn-toggle-log").setAttribute("aria-expanded", "false");
+      $("#hist-list").replaceChildren();
+    }
     closeQuestSuggestion();
     globalThis.WeeklyBoss?.reset();
   }
@@ -2017,6 +2052,7 @@ async function boot(session) {
     return;
   }
   activeUserId = userId;
+  loadPanelOptions(userId);
   root.setAttribute("data-starting", "");
   try {
     panelDay = null;
@@ -2056,7 +2092,6 @@ function applyTheme(theme) {
 
   const iconSvg = isLight ? CYBER_THEME_ICONS.dark : CYBER_THEME_ICONS.light;
   const label = isLight ? "ESCURO" : "CLARO";
-  const configText = isLight ? "// PROTOCOLO: MUDAR P/ MODO ESCURO" : "// PROTOCOLO: MUDAR P/ MODO CLARO";
 
   document.querySelectorAll(".theme-toggle-icon").forEach((el) => {
     el.innerHTML = iconSvg;
@@ -2064,8 +2099,7 @@ function applyTheme(theme) {
   document.querySelectorAll(".theme-toggle-text").forEach((el) => {
     el.textContent = label;
   });
-  const configBtn = $("#btn-toggle-theme-config");
-  if (configBtn) configBtn.textContent = configText;
+  $("#btn-toggle-theme-config").checked = isLight;
 }
 
 function toggleTheme() {
@@ -2082,13 +2116,39 @@ function initTheme() {
   } catch (_) {}
   applyTheme(theme);
 
-  const toggleButtons = document.querySelectorAll(".btn-theme-toggle, #btn-toggle-theme-config");
+  $("#btn-toggle-theme-config").onchange = event => applyTheme(event.currentTarget.checked ? "light" : "dark");
+  const toggleButtons = document.querySelectorAll(".btn-theme-toggle");
   toggleButtons.forEach((btn) => {
     btn.onclick = (e) => {
       e.stopPropagation();
       toggleTheme();
     };
   });
+}
+
+// Preferências visuais locais por jogador. As sugestões continuam salvas no perfil.
+function loadPanelOptions(userId) {
+  const gold = $("#show-hero-gold");
+  const values = $("#show-practice-values");
+  if (!gold || !values) return;
+  const key = "rpg_panel_" + userId;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+  gold.checked = saved?.gold === true;
+  values.checked = saved?.values === true;
+  function apply() {
+    $("#hero-balance").hidden = !gold.checked;
+    $(".practice-attributes").classList.toggle("show-values", values.checked);
+  }
+  gold.onchange = values.onchange = () => {
+    apply();
+    try {
+      localStorage.setItem(key, JSON.stringify({gold: gold.checked, values: values.checked}));
+    } catch (_) {
+      toast("Preferência aplicada só nesta sessão.");
+    }
+  };
+  apply();
 }
 
 function bind() {
@@ -2139,6 +2199,9 @@ function bind() {
     const tab = event.target.closest("[data-tab]");
     if (tab) {
       showTab(tab.dataset.tab);
+      if (tab.dataset.tab === "config" && window.matchMedia("(max-width: 619px)").matches) {
+        $(".tabs").scrollIntoView({block: "start"});
+      }
       if (tab.dataset.tab === "loja") loadShop();
       if (tab.dataset.tab === "life-design") loadLifeDesign();
     }
@@ -2260,12 +2323,21 @@ function bind() {
 
   $("#btn-export").onclick = exportData;
   $("#btn-reset-data").onclick = resetData;
-  $("#btn-toggle-log").onclick = () => {
+  $("#btn-open-shop").onclick = () => {
+    showTab("loja");
+    $("#btn-back-config").focus({preventScroll: true});
+    $(".tabs").scrollIntoView({block: "start"});
+    loadShop();
+  };
+  $("#btn-back-config").onclick = () => {
+    showTab("config");
+    $("#btn-open-shop").focus();
+  };
+  $("#btn-toggle-log").onclick = event => {
     const logSection = $("#config-log-section");
-    const isHidden = logSection.style.display === "none";
-    logSection.style.display = isHidden ? "block" : "none";
-    $("#btn-toggle-log").textContent = isHidden ? "📜 Ocultar Log de batalhas" : "📜 Ver Log de batalhas";
-    if (isHidden) loadHistory();
+    logSection.hidden = !logSection.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!logSection.hidden));
+    if (!logSection.hidden) loadHistory();
   };
 }
 

@@ -31,19 +31,41 @@ function lifeDesign() {
 
 const cardIds = html => Array.from(html.matchAll(/data-id="([^"]+)"/g), m => m[1]);
 
-test("cada meta aparece uma vez, logo abaixo da superior, com os detalhes ocultos", () => {
+test("cada meta fica no próprio prazo, sem árvore ou descrições na tela principal", () => {
   const {app} = lifeDesign();
-  const html = app.lifeTreeHtml(goals);
+  const html = app.lifeSectionsHtml(goals);
   assert.deepEqual(cardIds(html), ["a","b","c"]);
-  assert.equal(html.match(/life-goal-children/g).length, 2);
-  assert.match(html, /Aula &lt;1&gt;/);
-  assert.doesNotMatch(html, /Praticar toda manhã|Educação|Editar meta|Excluir/);
-  assert.match(app.lifeTreeHtml([]), /primeira meta/);
+  const sections = html.split("</section>").slice(0,-1);
+  assert.deepEqual(sections.map(s => s.match(/<h2 [^>]*>([^<]+)/)[1]),
+    ["Meta de Vida","10 Anos","5 Anos","1 Ano","Submetas"]);
+  assert.deepEqual(sections.map(cardIds), [[],[],["a"],["b"],["c"]]);
+  assert.match(sections[2], /1 dependente/);
+  assert.match(sections[3], /Educação.*Pausado.*1 submeta/);
+  assert.match(sections[4], /Aula &lt;1&gt;/);
+  assert.doesNotMatch(html, /life-goal-children|Praticar toda manhã|Editar meta|Excluir/);
+});
+
+test("cada bloco vazio permite criar no seu prazo e a Meta de Vida é única", () => {
+  const {app} = lifeDesign();
+  const empty = app.lifeSectionsHtml([]);
+  assert.deepEqual(Array.from(empty.matchAll(/data-horizon="([^"]+)"/g), m => m[1]),
+    ["vida","10_anos","5_anos","1_ano","submeta"]);
+  const filled = app.lifeSectionsHtml([{id:"v", nome:"Projeto", horizon:"vida", status:"ativo"}]);
+  assert.doesNotMatch(filled, /data-horizon="vida"/);
+  assert.deepEqual(cardIds(filled), ["v"]);
+});
+
+test("conta apenas dependentes diretas e preserva a ordem de cada prazo", () => {
+  const {app} = lifeDesign();
+  const html = app.lifeSectionsHtml([...goals, {...goals[0], id:"d", nome:"Segunda aula"}]);
+  assert.match(html, /1 dependente/);
+  assert.match(html, /2 submetas/);
+  assert.deepEqual(cardIds(html), ["a","b","c","d"]);
 });
 
 test("vínculos ausentes ou circulares não ocultam nem repetem cards", () => {
   const {app} = lifeDesign();
-  const html = app.lifeTreeHtml([goals[0], {...goals[1], parent_id:"ausente"}, {...goals[2], parent_id:"c"}]);
+  const html = app.lifeSectionsHtml([goals[0], {...goals[1], parent_id:"ausente"}, {...goals[2], parent_id:"c"}]);
   assert.deepEqual(cardIds(html).sort(), ["a","b","c"]);
 });
 

@@ -210,35 +210,52 @@ let lifeQuestNames = new Map();
 let lifeRequest = 0;
 const nextHorizon = { vida: "10_anos", "10_anos": "5_anos", "5_anos": "1_ano", "1_ano": "submeta" };
 
-function lifeGoalCardHtml(goal) {
+function lifeGoalCardHtml(goal, dependentCount = null) {
   const horizon = HORIZON_LABELS[goal.horizon] || goal.horizon;
   const status = STATUS_LABELS[goal.status] || goal.status;
+  const area = AREA_LABELS[goal.area];
+  const inOverview = dependentCount !== null;
+  const dependentLabel = goal.horizon === "1_ano" ? "submeta" : "dependente";
+  const summary = dependentCount ? dependentCount + " " + dependentLabel + (dependentCount === 1 ? "" : "s") : "";
+  const label = [horizon, goal.nome, inOverview && area, status, summary].filter(Boolean).join(" · ");
   return `<button type="button" class="life-goal-card" data-action="life-details" data-id="${escapeHtml(goal.id)}"
-    data-status="${escapeHtml(goal.status)}" aria-haspopup="dialog"
-    aria-label="${escapeHtml(horizon + ' · ' + goal.nome + ' · ' + status)}">
+    data-status="${escapeHtml(goal.status)}" aria-haspopup="dialog" aria-label="${escapeHtml(label)}">
     <span class="life-status" aria-hidden="true"></span>
-    <span class="life-goal-copy"><small>${escapeHtml(horizon)}</small><strong>${escapeHtml(goal.nome)}</strong></span>
+    <span class="life-goal-copy">
+      ${inOverview ? "" : `<small>${escapeHtml(horizon)}</small>`}
+      <strong>${escapeHtml(goal.nome)}</strong>
+      ${inOverview ? `<span class="life-card-meta">
+        ${area ? `<span class="badge">${escapeHtml(area)}</span>` : ""}
+        <span class="life-state">${escapeHtml(status)}</span>
+        ${summary ? `<span class="life-count">${summary}</span>` : ""}
+      </span>` : ""}
+    </span>
   </button>`;
 }
 
-function lifeTreeHtml(goals) {
-  const children = new Map();
-  const ids = new Set(goals.map(g => g.id));
-  const seen = new Set();
+function lifeSectionsHtml(goals) {
+  const counts = new Map();
   for (const goal of goals) {
-    if (!children.has(goal.parent_id)) children.set(goal.parent_id, []);
-    children.get(goal.parent_id).push(goal);
+    if (goal.parent_id) counts.set(goal.parent_id, (counts.get(goal.parent_id) || 0) + 1);
   }
-  function branch(goal) {
-    if (seen.has(goal.id)) return "";
-    seen.add(goal.id);
-    const nested = (children.get(goal.id) || []).map(branch).join("");
-    return `<li>${lifeGoalCardHtml(goal)}${nested ? '<ul class="life-goal-children">'+nested+'</ul>' : ""}</li>`;
-  }
-  const roots = goals.filter(g => !ids.has(g.parent_id));
-  // Mantém metas sem pai disponível e protege a leitura de vínculos circulares antigos.
-  const tree = roots.map(branch).join("") + goals.filter(g => !seen.has(g.id)).map(branch).join("");
-  return tree ? `<ul class="life-goal-list">${tree}</ul>` : '<p class="state-text">Crie sua primeira meta.</p>';
+  return Object.entries(HORIZON_LABELS).map(([horizon, label]) => {
+    const items = goals.filter(goal => goal.horizon === horizon);
+    const title = horizon === "submeta" ? "Submetas" : label;
+    const isLife = horizon === "vida";
+    const add = isLife ? "Definir" : "+ Adicionar";
+    return `<section class="panel life-section" aria-labelledby="life-title-${horizon}">
+      <header class="panel-header">
+        <div>
+          ${isLife ? '<span class="system-label">// Life Design</span>' : ""}
+          <h2 id="life-title-${horizon}">${title}</h2>
+        </div>
+        ${isLife && items.length ? "" : `<button type="button" class="btn btn-ghost" data-action="life-add"
+          data-horizon="${horizon}" aria-label="${add} · ${title}" aria-haspopup="dialog">${add}</button>`}
+      </header>
+      ${items.length ? `<ul class="life-goal-list">${items.map(goal =>
+        `<li>${lifeGoalCardHtml(goal, counts.get(goal.id) || 0)}</li>`).join("")}</ul>` : ""}
+    </section>`;
+  }).join("");
 }
 
 function openLifeDetails(id) {
@@ -258,7 +275,7 @@ function openLifeDetails(id) {
   $("#life-detail-links").innerHTML = [
     quest ? `<section><h3>Missão vinculada</h3><p>${escapeHtml(quest)}</p></section>` : "",
     parent ? `<section><h3>Meta superior</h3>${lifeGoalCardHtml(parent)}</section>` : "",
-    children.length ? `<section><h3>${goal.horizon === "1_ano" ? "Submetas" : "Metas dependentes"}</h3>${children.map(lifeGoalCardHtml).join("")}</section>` : ""
+    children.length ? `<section><h3>${goal.horizon === "1_ano" ? "Submetas" : "Metas dependentes"}</h3>${children.map(child => lifeGoalCardHtml(child)).join("")}</section>` : ""
   ].join("");
   const next = nextHorizon[goal.horizon];
   const add = $("#life-add-child");
@@ -273,15 +290,13 @@ async function loadLifeDesign() {
   const request = ++lifeRequest;
   const owner = activeUserId;
   const list = $("#life-goals");
-  $("#life-add").disabled = true;
   list.innerHTML = '<p class="state-text">Carregando metas…</p>';
   try {
     const [goals, quests] = await Promise.all([db.getLifeGoals(), db.getQuests()]);
     if (owner !== activeUserId || request !== lifeRequest) return;
     loadedLifeGoals = goals;
     lifeQuestNames = new Map(quests.map(q => [q.id, q.nome]));
-    list.innerHTML = lifeTreeHtml(goals);
-    $("#life-add").disabled = false;
+    list.innerHTML = lifeSectionsHtml(goals);
   } catch (error) {
     if (owner !== activeUserId || request !== lifeRequest) return;
     list.innerHTML = '<button type="button" class="btn btn-ghost" data-action="life-retry">Tentar novamente</button>';
@@ -2260,6 +2275,7 @@ function bind() {
     else if (button.dataset.action === "redeem") redeemShopReward(button);
     else if (button.dataset.action === "delete-custom-reward") removeCustomReward(button);
     else if (button.dataset.action === "life-details") openLifeDetails(button.dataset.id);
+    else if (button.dataset.action === "life-add") openLifeGoalModal(null, button.dataset.horizon);
     else if (button.dataset.action === "life-retry") loadLifeDesign();
   };
 
@@ -2323,7 +2339,6 @@ function bind() {
   };
   $("#life-edit").onclick = () => openLifeGoalModal(lifeDetails.dataset.id);
   $("#life-delete").onclick = () => handleLifeGoalDelete(lifeDetails.dataset.id);
-  $("#life-add").onclick = () => openLifeGoalModal(null, loadedLifeGoals.length ? "1_ano" : "vida");
   $("#life-add-child").onclick = () => {
     const parent = loadedLifeGoals.find(g => g.id === lifeDetails.dataset.id);
     if (parent && nextHorizon[parent.horizon]) openLifeGoalModal(null, nextHorizon[parent.horizon], parent.id);

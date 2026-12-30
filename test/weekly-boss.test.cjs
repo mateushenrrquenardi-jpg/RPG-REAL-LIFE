@@ -85,7 +85,7 @@ test("nível 14 não consulta a arena, 15 libera Boss, 16 libera vida e derrota 
   const nodes={}, classes=new Set();
   const $=s=>nodes[s]??={replaceChildren(){},style:{},setAttribute(){},
     classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k)}};
-  let count=0, hp=180;
+  let count=0, hp=null;
   const boss=create({activeUserId:"u",$,clearTimeout(){},setTimeout(){},
     db:{getWeeklyBoss:()=>{count++;return {week:"2026-12-20",hp:200,max_hp:420,hero_hp:hp,hero_max:180}}}});
   await boss.sync("u",14);
@@ -95,6 +95,11 @@ test("nível 14 não consulta a arena, 15 libera Boss, 16 libera vida e derrota 
   await boss.sync("u",15);
   assert(boss.canEnter());
   assert($("#hero-vitals").hidden);
+  hp=175;
+  await boss.sync("u",15);
+  assert(!$("#hero-vitals").hidden);
+  assert.equal($("#hero-hp-value").textContent,"175 / 180");
+  hp=180;
   await boss.sync("u",16);
   assert(!$("#hero-vitals").hidden);
   assert.equal($("#hero-hp-value").textContent,"180 / 180");

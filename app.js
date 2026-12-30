@@ -2189,7 +2189,38 @@ function toggleTheme() {
   toast(`Modo ${next === "light" ? "Claro" : "Escuro"} ativado!`);
 }
 
+function initEnergy() {
+  const toggle = $("#energy-enabled");
+  const note = $("#energy-note");
+  const description = note.textContent;
+  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let enabled = true;
+  try {
+    enabled = localStorage.getItem("rpg_energy") !== "off";
+  } catch (_) {}
+
+  function render() {
+    toggle.disabled = Boolean(reduced?.matches);
+    toggle.checked = enabled && !toggle.disabled;
+    note.textContent = toggle.disabled ? "Efeitos pausados pelo movimento reduzido do dispositivo." : description;
+    document.documentElement.setAttribute("data-energy", toggle.checked ? "on" : "off");
+  }
+
+  toggle.onchange = () => {
+    enabled = toggle.checked;
+    render();
+    try {
+      localStorage.setItem("rpg_energy", enabled ? "on" : "off");
+    } catch (_) {
+      toast("Preferência aplicada só nesta sessão.");
+    }
+  };
+  reduced?.addEventListener?.("change", render);
+  render();
+}
+
 function initTheme() {
+  initEnergy();
   let theme = "dark";
   try {
     theme = localStorage.getItem("rpg_theme") || "dark";

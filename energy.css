@@ -1,0 +1,131 @@
+/* Efeitos decorativos. A preferência do dispositivo também vale durante a carga. */
+.energy-field { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-energy="on"] { --intensity: .82; }
+  :root[data-energy="on"][data-theme="light"] { --intensity: .56; }
+
+  [data-energy="on"] .energy-field {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: var(--intensity);
+    background:
+      linear-gradient(90deg, rgba(var(--accent-rgb), .045) 1px, transparent 1px) center / 56px 56px,
+      linear-gradient(rgba(var(--accent-rgb), .04) 1px, transparent 1px) center / 56px 56px;
+  }
+
+  [data-energy="on"] .energy-field::before,
+  [data-energy="on"] .energy-field::after {
+    content: "";
+    position: absolute;
+    top: -125px;
+    left: max(5px, 50% - 390px);
+    width: 1px;
+    height: 110px;
+    background: linear-gradient(transparent, var(--cyan) 94%, white, transparent);
+    filter: drop-shadow(0 0 4px var(--cyan));
+    animation: neon-drift 9s linear -3s infinite;
+  }
+  [data-energy="on"] .energy-field::after {
+    left: auto;
+    right: max(5px, 50% - 390px);
+    animation-delay: -7s;
+    animation-direction: reverse;
+  }
+
+  [data-energy="on"] :where(.hero-panel, .panel, .practice-attributes, .quest-item,
+    .life-goal-card, .reward-card, .settings-group, .profile-metric, .history-item,
+    .tab.active, .dock-home, .dock-module.is-available, #btn-dock-boss.is-hostile) {
+    position: relative;
+  }
+
+  [data-energy="on"] .hero-panel::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    offset-path: inset(0 round 8px);
+    width: 4px;
+    height: 3px;
+    border-radius: 50%;
+    background: white;
+    color: var(--cyan);
+    box-shadow: 0 0 6px 2px, -5px 0 3px, -11px 0 6px, -18px 0 10px;
+    opacity: var(--intensity);
+    animation: neon-orbit 14s linear infinite;
+  }
+
+  [data-energy="on"] .avatar-frame::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    background: linear-gradient(transparent 78%, rgba(var(--accent-rgb), .15) 98%, var(--cyan));
+    animation: neon-scan 10s ease-in-out -1s infinite;
+  }
+
+  [data-energy="on"] :where(.panel, .practice-attributes, .quest-item, .life-goal-card,
+    .reward-card, .settings-group, .profile-metric, .history-item, .tab.active,
+    .dock-home, .dock-module.is-available, #btn-dock-boss.is-hostile)::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    top: -1px;
+    left: 2%;
+    height: 1px;
+    width: 24%;
+    color: var(--beam, var(--mark, var(--signal, var(--cyan))));
+    background: linear-gradient(90deg, transparent, currentColor 76%, white 85%, currentColor 89%, transparent);
+    filter: drop-shadow(0 0 3px currentColor);
+    animation: neon-trace 8s ease-in-out var(--phase, -2s) infinite;
+  }
+  [data-energy="on"] :where(.quest-item.done, .goal-complete) { --beam: var(--green); }
+  [data-energy="on"] .quest-item.failed { --beam: var(--pink); }
+  [data-energy="on"] #btn-dock-boss.is-hostile { --beam: #ff536b; }
+  [data-energy="on"] :is(.quest-item, .reward-card, .history-item, .settings-group,
+    .profile-metric, .life-goal-list li):nth-child(3n+1) { --phase: -5s; }
+  [data-energy="on"] :is(.quest-item, .reward-card, .history-item, .settings-group,
+    .profile-metric, .life-goal-list li):nth-child(3n+2) { --phase: -1s; }
+  [data-energy="on"] .dock-home { --phase: -4s; }
+  [data-energy="on"] #btn-dock-boss { --phase: -6s; }
+  [data-energy="on"] .practice-attributes { --phase: -3s; }
+  [data-energy="on"] .practice-attribute:nth-child(2) { --phase: -1.8s; }
+  [data-energy="on"] .practice-attribute:nth-child(3) { --phase: -1.4s; }
+  [data-energy="on"] .practice-attribute:nth-child(4) { --phase: -1s; }
+  [data-energy="on"] .practice-attribute:nth-child(5) { --phase: -.6s; }
+  [data-energy="on"] .practice-attribute:nth-child(6) { --phase: -.2s; }
+
+  /* O reflexo fica recortado pelo preenchimento real, inclusive quando está em zero. */
+  [data-energy="on"] :is(.xp-fill, .practice-track i, .routine-fill, .goal-fill, .boss-track i) {
+    position: relative;
+    overflow: hidden;
+  }
+  [data-energy="on"] :is(.xp-fill, .practice-track i, .routine-fill, .goal-fill, .boss-track i)::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 32%, #ffffff30 47%, #ffffffbf 52%, transparent 57%);
+    animation: neon-glint 6s ease-in-out var(--phase, -.8s) infinite;
+  }
+}
+
+@keyframes neon-drift { to { transform: translateY(calc(100vh + 140px)); } }
+@keyframes neon-orbit { to { offset-distance: 100%; } }
+@keyframes neon-scan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  13% { opacity: .5; }
+  30%, 100% { transform: translateY(25%); opacity: 0; }
+}
+@keyframes neon-trace {
+  0% { transform: translateX(0); opacity: 0; }
+  18%, 45% { opacity: var(--intensity); }
+  66%, 100% { transform: translateX(300%); opacity: 0; }
+}
+@keyframes neon-glint {
+  0% { transform: translateX(-65%); }
+  48%, 100% { transform: translateX(65%); }
+}

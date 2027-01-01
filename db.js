@@ -77,7 +77,7 @@ const db = (() => {
       p_goal_current: goal?.current != null ? Number(goal.current) : 0,
       p_goal_period_month: goal?.periodMonth || null,
       p_descricao: description.trim() || null,
-      p_linked_daily_quest_id: tipo === "principal" && linkedDailyQuestId ? linkedDailyQuestId : null,
+      p_linked_daily_quest_id: ["principal", "side"].includes(tipo) && linkedDailyQuestId ? linkedDailyQuestId : null,
       p_goal_trigger_pct: goal?.triggerPct != null ? Number(goal.triggerPct) : 80,
     };
   }

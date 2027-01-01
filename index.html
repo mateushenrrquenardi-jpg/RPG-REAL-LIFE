@@ -221,6 +221,11 @@
                 <option value="1">1 vez</option>
               </select>
             </label>
+          <label class="field" id="q-side-link" hidden>
+            <span>Concluir também uma diária (opcional)</span>
+            <select id="q-side-daily"><option value="">Nenhuma</option></select>
+            <small>Ao concluir a Side Quest, a diária escolhida também conta para hoje, uma única vez.</small>
+          </label>
           <div id="q-goal-section" class="goal-form-section" style="display: none;" hidden>
             <label class="field">
               <span>Meta mensurável (Opcional)</span>
@@ -781,6 +786,11 @@
           </label>
         </div>
 
+        <label class="field" id="edit-q-side-link" hidden>
+          <span>Concluir também uma diária (opcional)</span>
+          <select id="edit-q-side-daily"><option value="">Nenhuma</option></select>
+          <small>Ao concluir a Side Quest, a diária escolhida também conta para hoje, uma única vez.</small>
+        </label>
         <div id="edit-q-goal-section" class="goal-form-section" style="display: none;" hidden>
           <label class="field">
             <span>Meta mensurável (Opcional)</span>
@@ -1074,9 +1084,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="db.js?v=20261225-signals"></script>
+  <script src="db.js?v=20270101-side"></script>
   <script src="js/boss-art.js?v=20261225-36"></script>
   <script src="js/boss.js?v=20261229-survival"></script>
-  <script src="app.js?v=20261230-neon"></script>
+  <script src="app.js?v=20270101-side"></script>
 </body>
 </html>

@@ -744,20 +744,29 @@ function questRewardText(quest) {
 }
 
 function linkedDailyQuestName(quest) {
-  if (!quest || quest.tipo !== "principal" || !quest.linked_daily_quest_id) return "";
+  if (!quest?.linked_daily_quest_id || quest.tipo === "diaria") return "";
   const daily = loadedQuests.find((item) => String(item.id) === String(quest.linked_daily_quest_id) && item.tipo === "diaria");
   return daily ? daily.nome : "";
 }
 
-function populateLinkedDailySelect(selectEl, selectedId = "") {
+function populateLinkedDailySelect(selectEl, selectedId = "", side = false, ownId = "") {
   if (!selectEl) return;
-  const dailies = loadedQuests.filter((q) => q.tipo === "diaria" && !avoids(q) && !isLifeDaily(q));
+  const automatic = new Set(loadedQuests.filter(q => q.tipo === "principal" && q.goal_type && q.status === "ativa")
+    .map(q => q.linked_daily_quest_id));
+  const dailies = loadedQuests.filter(q => q.tipo === "diaria" && !avoids(q) && !isLifeDaily(q)
+    && String(q.id) !== String(ownId) && !(side && automatic.has(q.id)));
   const currentVal = selectedId ? String(selectedId) : "";
   selectEl.innerHTML = [
-    '<option value="">Nenhuma (manual)</option>',
+    side ? '<option value="">Nenhuma</option>' : '<option value="">Nenhuma (manual)</option>',
     ...dailies.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.nome)}</option>`),
   ].join("");
   selectEl.value = dailies.some((d) => String(d.id) === currentVal) ? currentVal : "";
+}
+
+function dailyLinkFromForm(prefix, type) {
+  if (type === "side") return $(`#${prefix}-side-daily`).value || null;
+  if (type === "principal") return $(`#${prefix}-linked-daily`).value || null;
+  return null;
 }
 
 function avoids(quest) {
@@ -909,6 +918,7 @@ async function loadQuests() {
   loadedQuests = quests;
   updateProtocolMode(quests);
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
+  populateLinkedDailySelect($("#q-side-daily"), $("#q-side-daily")?.value, true);
   const dailySummary = $("#daily-summary");
   if (dailySummary) {
     const manual = daily.filter(q => !avoids(q) || q.status === "concluida");
@@ -968,6 +978,7 @@ function syncWeeklyField() {
 }
 
 function syncGoalFields() {
+  $("#q-side-link").hidden = $("#q-tipo").value !== "side";
   const isPrincipal = $("#q-tipo").value === "principal";
   const section = $("#q-goal-section");
   if (!section) return;
@@ -1038,6 +1049,7 @@ function syncEditWeeklyField() {
 }
 
 function syncEditGoalFields() {
+  $("#edit-q-side-link").hidden = $("#edit-q-tipo").value !== "side";
   const isPrincipal = $("#edit-q-tipo").value === "principal";
   const section = $("#edit-q-goal-section");
   if (!section) return;
@@ -1341,7 +1353,8 @@ function openEditModal(id) {
 
   syncEditWeeklyField();
   syncEditGoalFields();
-  populateLinkedDailySelect($("#edit-q-linked-daily"), quest.linked_daily_quest_id || "");
+  populateLinkedDailySelect($("#edit-q-linked-daily"), quest.tipo === "principal" && quest.linked_daily_quest_id, false, quest.id);
+  populateLinkedDailySelect($("#edit-q-side-daily"), quest.tipo === "side" && quest.linked_daily_quest_id, true, quest.id);
   const modal = $("#edit-quest-modal");
   if (modal.showModal) modal.showModal();
   else modal.setAttribute("open", "");
@@ -1363,7 +1376,7 @@ async function saveQuestEdit(event) {
   const atrib = loadedQuests.find((q) => String(q.id) === id)?.atributo;
   const practiceAttribute = $("#edit-q-practice-atrib").value || null;
   const weeklyTarget = Number($("#edit-q-semanal").value);
-  const linkedDailyQuestId = type === "principal" ? ($("#edit-q-linked-daily")?.value || null) : null;
+  const linkedDailyQuestId = dailyLinkFromForm("edit-q", type);
   const button = event.submitter || $("#edit-quest-form button[type=submit]");
   if (!name) return toast("Digite o nome da quest.");
 
@@ -1807,7 +1820,7 @@ async function addQuest(event) {
     return toast(err.message);
   }
 
-  const linkedDailyQuestId = type === "principal" ? ($("#q-linked-daily")?.value || null) : null;
+  const linkedDailyQuestId = dailyLinkFromForm("q", type);
 
   busy(button, true);
   try {
@@ -1827,6 +1840,7 @@ async function addQuest(event) {
     $("#q-practice-atrib").value = "";
     $("#q-goal-type").value = "";
     if ($("#q-linked-daily")) $("#q-linked-daily").value = "";
+    $("#q-side-daily").value = "";
     $("#q-goal-livro-nome").value = "";
     $("#q-goal-livro-total").value = "";
     $("#q-goal-livro-current").value = "0";
@@ -1904,7 +1918,11 @@ async function completeQuest(id, button, quest = loadedQuests.find(q => String(q
     const goldGained = Math.max(0, newGold - prevGold);
     const standardGold = isDaily ? 7 : isSide ? 3 : 0;
     
-    if (goldGained > standardGold && !globalThis.WeeklyBoss?.wonNow()) {
+    if (isSide && quest.linked_daily_quest_id) {
+      const daily = loadedQuests.find(q => q.id === quest.linked_daily_quest_id && q.tipo === "diaria");
+      const message = daily?.status === "concluida" ? `Side Quest concluída • ${daily.nome} em dia` : "Side Quest concluída";
+      toast(message + (goldGained > 0 ? ` • +${goldGained} GOLD` : ""));
+    } else if (goldGained > standardGold && !globalThis.WeeklyBoss?.wonNow()) {
       toast(`⭐ Marco de rotina concluído! +10 EXP • +${goldGained} GOLD!`);
     } else {
       const expEarned = isDaily || isSide ? 10 : 30;

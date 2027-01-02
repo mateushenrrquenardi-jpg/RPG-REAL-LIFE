@@ -718,7 +718,13 @@ function routineHtml(quest) {
   const streak = Number(quest.avoidance?.streak || 0);
   const sequence = avoids(quest) && quest.status !== "concluida"
     ? `<div class="avoid-streak">${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} até ontem</div>` : "";
-  return `${sequence}<div class="routine-card ${fixed ? "routine-fixed" : ""}"><div class="routine-top"><span class="routine-rank">${rankLabel}</span><span>${days}/${level.days} DIAS · ${pct}%</span></div><div class="routine-track" aria-label="Progresso da rotina"><div class="routine-fill" style="width:${pct}%"></div></div><div class="routine-bottom"><span>SEMANA: <strong>${weeklyCompleted}/${weeklyTarget} DIAS</strong>${weeklyStatus}</span><span><strong>${successfulWeeks}</strong> ${weeksLabel}</span></div></div>`;
+  const focus = globalThis.WeeklyFocus?.evaluate(quest, currentManausDayKey());
+  let focusText = '';
+  if (focus?.state === 'met') focusText = 'Meta semanal alcançada';
+  else if (focus?.state === 'critical') focusText = `Faça hoje: faltam ${focus.pending} em ${focus.available} dias disponíveis. Sem mais folgas.`;
+  else if (focus?.state === 'lost') focusText = 'Meta desta semana não é mais alcançável. A rotina será reavaliada na virada da semana.';
+  else if (focus) focusText = `Faltam ${focus.pending} em ${focus.available} dias disponíveis · ${focus.spare} ${focus.spare === 1 ? 'folga restante' : 'folgas restantes'}${focus.doneToday ? ' · hoje concluída' : ''}`;
+  return `${sequence}<div class="routine-card ${fixed ? "routine-fixed" : ""}"><div class="routine-top"><span class="routine-rank">${rankLabel}</span><span>${days}/${level.days} DIAS · ${pct}%</span></div><div class="routine-track" aria-label="Progresso da rotina"><div class="routine-fill" style="width:${pct}%"></div></div><div class="routine-bottom"><span>SEMANA: <strong>${weeklyCompleted}/${weeklyTarget} DIAS</strong>${weeklyStatus}</span><span><strong>${successfulWeeks}</strong> ${weeksLabel}</span></div>${focusText ? `<div class="weekly-focus weekly-focus--${focus.state}">${focus.state === 'critical' ? '⚠ ' : ''}${focusText}</div>` : ''}</div>`;
 }
 
 function questDescription(quest) {
@@ -815,7 +821,8 @@ function questHtml(quest) {
   const syncedDailyName = linkedDailyQuestName(quest);
   const label = principal ? "Principal" : daily ? "Diaria" : "Side";
   const style = principal ? "badge-main" : daily ? "badge-daily" : "";
-  return `<article class="quest-item ${done ? "done" : quest.avoidance?.failed ? "failed" : ""}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}">
+  const urgent = globalThis.WeeklyFocus?.evaluate(quest, currentManausDayKey())?.state === 'critical';
+  return `<article class="quest-item ${done ? "done" : quest.avoidance?.failed ? "failed" : ""} ${urgent ? 'quest-item--urgent' : ''}" data-action="details" data-id="${quest.id}" role="button" tabindex="0" aria-label="Abrir detalhes de ${escapeHtml(quest.nome)}">
     <div class="quest-main">
     <div class="quest-title">${escapeHtml(quest.nome)}</div>
     <div class="quest-meta"><span class="badge ${style}">${avoids(quest) ? (done ? "Evitar amanhã" : "Evitar") : label}</span><span class="badge">${escapeHtml(practiceName(quest) || "Sem atributo")}</span>${statusBadge(quest)}${syncedDailyName ? `<span class="badge badge-daily">⟳ Diária: ${escapeHtml(syncedDailyName)}</span>` : ""}</div>${daily ? routineHtml(quest) : hasGoal ? goalHtml(quest) : ""}</div>
@@ -911,11 +918,19 @@ async function loadQuests() {
   if (userId !== activeUserId) return;
   const daily = quests
     .filter(q => q.tipo === "diaria")
-    .sort((a, b) => dailySortGroup(a) - dailySortGroup(b));
+    .sort((a, b) => Number(globalThis.WeeklyFocus?.evaluate(b, todayKey)?.state === 'critical') - Number(globalThis.WeeklyFocus?.evaluate(a, todayKey)?.state === 'critical') || dailySortGroup(a) - dailySortGroup(b));
   const active = quests
     .filter((q) => q.tipo !== "diaria" && q.status === "ativa")
     .sort((a, b) => Number(b.goal_type === "medidor_diario") - Number(a.goal_type === "medidor_diario"));
   loadedQuests = quests;
+  const critical = daily.filter(q => globalThis.WeeklyFocus?.evaluate(q, todayKey)?.state === 'critical');
+  const focusSummary = $('#weekly-focus-summary');
+  if (focusSummary) {
+    focusSummary.hidden = !critical.length;
+    focusSummary.textContent = critical.length ? `⚠ Atenção hoje: ${critical.map(q => q.nome).join(', ')}. Sem mais folgas para atingir a meta semanal.` : '';
+  }
+  const notificationButton = $('#weekly-notifications');
+  if (notificationButton) notificationButton.hidden = !('Notification' in window) || Notification.permission === 'granted';
   updateProtocolMode(quests);
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   populateLinkedDailySelect($("#q-side-daily"), $("#q-side-daily")?.value, true);
@@ -933,6 +948,27 @@ async function loadQuests() {
   if (dailyList) dailyList.innerHTML = daily.length ? daily.map(questHtml).join("") : `<p class="state-text">Cadastre uma quest como diaria para ela aparecer aqui.</p>`;
   const questList = $("#quest-list");
   if (questList) questList.innerHTML = active.length ? active.map(questHtml).join("") : `<p class="state-text">Nenhuma quest ativa.</p>`;
+}
+
+async function checkWeeklyReminders() {
+  if (!activeUserId || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date();
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Manaus', hour: '2-digit', hourCycle: 'h23' }).format(now));
+  const slot = [13, 16, 19, 22].filter(value => hour >= value).pop();
+  if (slot === undefined) return;
+  const day = currentManausDayKey();
+  const key = `weekly-focus:${activeUserId}:${day}:${slot}`;
+  try { if (localStorage.getItem(key)) return; } catch (_) { return; }
+  try {
+    await loadQuests();
+    const urgent = loadedQuests.filter(q => globalThis.WeeklyFocus?.evaluate(q, day)?.state === 'critical');
+    if (!urgent.length) return;
+    const names = urgent.map(q => q.nome).join(', ');
+    const message = slot === 22 ? `Últimas horas: ${names}. Faça hoje para manter a meta semanal.` : `Sem mais folgas: ${names}. Faça hoje para manter a meta semanal.`;
+    const notification = new Notification(slot === 22 ? '🚨 Missão quase perdendo!' : '⚠ Missões precisam de atenção', { body: message, tag: key });
+    notification.onclick = () => { window.focus(); notification.close(); };
+    localStorage.setItem(key, '1');
+  } catch (error) { console.warn('Lembrete semanal indisponível', error); }
 }
 
 async function refresh() {
@@ -2480,9 +2516,19 @@ function bind() {
 
 async function init() {
   bind();
+  const notificationButton = $('#weekly-notifications');
+  if (notificationButton) notificationButton.onclick = async () => {
+    const permission = await Notification.requestPermission();
+    notificationButton.hidden = permission === 'granted';
+    toast(permission === 'granted' ? 'Lembretes ativados enquanto o painel estiver aberto.' : 'Permita notificações nas configurações do navegador para receber lembretes.');
+    if (permission === 'granted') checkWeeklyReminders();
+  };
+  setInterval(checkWeeklyReminders, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkWeeklyReminders(); });
   const session = await db.getSession();
   db.onAuthChange((nextSession) => boot(nextSession));
   await boot(session);
+  checkWeeklyReminders();
 }
 
 init().catch((error) => {

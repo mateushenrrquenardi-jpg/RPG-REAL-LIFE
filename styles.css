@@ -2267,3 +2267,11 @@ input.setting-switch {
   background: rgba(var(--light-accent-rgb), 0.14);
   box-shadow: 0 0 10px rgba(var(--light-accent-rgb), 0.25);
 }
+/* Acompanhamento da meta semanal */
+.weekly-focus-summary { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #ff995a; border-radius: 12px; background: #46291f; color: #ffe2bd; font-weight: 700; line-height: 1.45; }
+.weekly-focus-summary[hidden], .weekly-notifications[hidden] { display: none; }
+.weekly-notifications { margin: 0 0 14px; }
+.quest-item--urgent { border: 2px solid #ff995a !important; box-shadow: 0 0 18px #ff783b35; }
+.weekly-focus { margin-top: 9px; padding: 8px 10px; border-radius: 8px; color: #d5def0; background: #ffffff0c; font-size: .78rem; line-height: 1.4; }
+.weekly-focus--critical, .weekly-focus--lost { background: #8c391d66; color: #ffe0bd; font-weight: 700; }
+.weekly-focus--met { color: #9de4b1; }

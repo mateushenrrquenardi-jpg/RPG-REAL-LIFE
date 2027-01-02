@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261230-weekly-focus-1">
+  <link rel="stylesheet" href="styles.css?v=20270101-foco">
   <link rel="stylesheet" href="boss.css?v=20261225-36">
   <link rel="stylesheet" href="energy.css?v=20261230-neon">
   <script>
@@ -149,8 +149,7 @@
             <p id="daily-summary">Carregando protocolos diários...</p>
           </div>
         </div>
-        <div id="weekly-focus-summary" class="weekly-focus-summary" hidden></div>
-        <button id="weekly-notifications" class="btn btn-ghost weekly-notifications" type="button" hidden>Ativar lembretes de missões</button>
+        <section id="weekly-focus-summary" class="weekly-focus-summary" aria-label="Prioridades de hoje" hidden></section>
         <div id="daily-list" class="quest-list">
           <p class="state-text">Carregando...</p>
         </div>
@@ -457,6 +456,11 @@
           <span class="setting-copy"><strong>Energia neon</strong><small id="energy-note">Luzes em movimento nos cards, nas barras e na navegação.</small></span>
           <input type="checkbox" role="switch" class="setting-switch" id="energy-enabled" aria-label="Energia neon" aria-describedby="energy-note">
         </label>
+        <button id="weekly-notifications" class="setting-row" type="button" hidden>
+          <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3Zm5 11h4"/></svg>
+          <span class="setting-copy"><strong>Lembretes do navegador</strong><small>13h, 16h, 19h e 22h · Manaus · Com o RPG aberto</small></span>
+          <span id="weekly-permission"></span>
+        </button>
         <label class="setting-row" for="daily-signal-enabled">
           <svg class="setting-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7Z"/></svg>
           <span class="setting-copy"><strong>Sugestão diária de missão</strong><small id="daily-signal-state" role="status">Carregando preferência…</small></span>
@@ -1082,14 +1086,18 @@
     </div>
   </dialog>
 
+  <aside id="weekly-alert" role="status" hidden>
+    <button id="weekly-jump" type="button"><strong></strong><span></span></button>
+    <button id="weekly-dismiss" type="button" aria-label="Fechar lembrete">×</button>
+  </aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/constants.js?v=20261216-titles-100"></script>
   <script src="js/rules.js?v=20261216-practice-1"></script>
-  <script src="js/weekly-focus.js?v=20261230-1"></script>
+  <script src="js/weekly-focus.js?v=20270101-foco"></script>
   <script src="db.js?v=20270101-side"></script>
   <script src="js/boss-art.js?v=20261225-36"></script>
   <script src="js/boss.js?v=20261229-survival"></script>
-  <script src="app.js?v=20261230-weekly-focus-1"></script>
+  <script src="app.js?v=20270101-foco"></script>
 </body>
 </html>

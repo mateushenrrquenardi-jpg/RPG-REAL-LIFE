@@ -698,7 +698,7 @@ function goalHtml(quest) {
   return `<div class="${cardClass}"><div class="goal-top"><span class="goal-rank">${targetName}${periodMonth ? ` · ${escapeHtml(periodMonth)}` : ""}${dailyMetaLabel}</span><span>${escapeHtml(progressText)}</span></div><div class="goal-track" aria-label="Progresso da meta">${thresholdMark}<div class="goal-fill" style="width:${pct}%"></div></div></div>`;
 }
 
-function routineHtml(quest) {
+function routineHtml(quest, detail = false) {
   const routine = quest.routine;
   if (!routine) return "";
   const levelIdx = Math.min(Math.max(Number(quest.routine_level || 1), 1), ROUTINE_LEVELS.length) - 1;
@@ -719,11 +719,7 @@ function routineHtml(quest) {
   const sequence = avoids(quest) && quest.status !== "concluida"
     ? `<div class="avoid-streak">${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} até ontem</div>` : "";
   const focus = globalThis.WeeklyFocus?.evaluate(quest, currentManausDayKey());
-  let focusText = '';
-  if (focus?.state === 'met') focusText = 'Meta semanal alcançada';
-  else if (focus?.state === 'critical') focusText = `Faça hoje: faltam ${focus.pending} em ${focus.available} dias disponíveis. Sem mais folgas.`;
-  else if (focus?.state === 'lost') focusText = 'Meta desta semana não é mais alcançável. A rotina será reavaliada na virada da semana.';
-  else if (focus) focusText = `Faltam ${focus.pending} em ${focus.available} dias disponíveis · ${focus.spare} ${focus.spare === 1 ? 'folga restante' : 'folgas restantes'}${focus.doneToday ? ' · hoje concluída' : ''}`;
+  const focusText = focus ? WeeklyFocus.describe(focus, detail) : "";
   return `${sequence}<div class="routine-card ${fixed ? "routine-fixed" : ""}"><div class="routine-top"><span class="routine-rank">${rankLabel}</span><span>${days}/${level.days} DIAS · ${pct}%</span></div><div class="routine-track" aria-label="Progresso da rotina"><div class="routine-fill" style="width:${pct}%"></div></div><div class="routine-bottom"><span>SEMANA: <strong>${weeklyCompleted}/${weeklyTarget} DIAS</strong>${weeklyStatus}</span><span><strong>${successfulWeeks}</strong> ${weeksLabel}</span></div>${focusText ? `<div class="weekly-focus weekly-focus--${focus.state}">${focus.state === 'critical' ? '⚠ ' : ''}${focusText}</div>` : ''}</div>`;
 }
 
@@ -849,7 +845,7 @@ function openQuestDetails(id) {
   $("#detail-quest-name").textContent = quest.nome;
   $("#detail-quest-description").textContent = questDescription(quest);
   $("#detail-quest-meta").innerHTML = '<span class="badge">' + escapeHtml(questTypeLabel(quest)) + '</span><span class="badge">' + escapeHtml(practiceName(quest) || "Sem atributo") + '</span>' + statusBadge(quest) + (syncedDailyName ? '<span class="badge badge-daily">⟳ Diária: ' + escapeHtml(syncedDailyName) + '</span>' : "");
-  $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest)
+  $("#detail-quest-progress").innerHTML = quest.tipo === "diaria" ? routineHtml(quest, true)
     : hasGoal ? goalHtml(quest) + meterShortcuts(quest)
     : '<p class="quest-detail-empty">' + (done ? "Esta quest já foi concluída." : "Conclua esta quest quando a ação estiver finalizada.") + '</p>';
   $("#detail-quest-reward").innerHTML = '<span class="badge reward-price">' + escapeHtml(questRewardText(quest)) + '</span>' + (hasGoal ? '<span class="badge">MARCOS DE PROGRESSO: ATÉ +400 GOLD</span>' : "");
@@ -924,13 +920,8 @@ async function loadQuests() {
     .sort((a, b) => Number(b.goal_type === "medidor_diario") - Number(a.goal_type === "medidor_diario"));
   loadedQuests = quests;
   const critical = daily.filter(q => globalThis.WeeklyFocus?.evaluate(q, todayKey)?.state === 'critical');
-  const focusSummary = $('#weekly-focus-summary');
-  if (focusSummary) {
-    focusSummary.hidden = !critical.length;
-    focusSummary.textContent = critical.length ? `⚠ Atenção hoje: ${critical.map(q => q.nome).join(', ')}. Sem mais folgas para atingir a meta semanal.` : '';
-  }
-  const notificationButton = $('#weekly-notifications');
-  if (notificationButton) notificationButton.hidden = !('Notification' in window) || Notification.permission === 'granted';
+  renderWeeklyFocus(critical, todayKey);
+  updateNotificationButton();
   updateProtocolMode(quests);
   populateLinkedDailySelect($("#q-linked-daily"), $("#q-linked-daily")?.value || "");
   populateLinkedDailySelect($("#q-side-daily"), $("#q-side-daily")?.value, true);
@@ -950,25 +941,94 @@ async function loadQuests() {
   if (questList) questList.innerHTML = active.length ? active.map(questHtml).join("") : `<p class="state-text">Nenhuma quest ativa.</p>`;
 }
 
-async function checkWeeklyReminders() {
-  if (!activeUserId || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const now = new Date();
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Manaus', hour: '2-digit', hourCycle: 'h23' }).format(now));
-  const slot = [13, 16, 19, 22].filter(value => hour >= value).pop();
-  if (slot === undefined) return;
-  const day = currentManausDayKey();
-  const key = `weekly-focus:${activeUserId}:${day}:${slot}`;
-  try { if (localStorage.getItem(key)) return; } catch (_) { return; }
+let reminderTimer, checkedSlot, checkingSlot;
+const shownSlots = new Set();
+
+function updateNotificationButton() {
+  const button = $("#weekly-notifications");
+  if (!button || !globalThis.Notification) return;
+  button.hidden = false;
+  $("#weekly-permission").textContent = Notification.permission === "granted" ? "Ativo"
+    : Notification.permission === "denied" ? "Bloqueado" : "Ativar";
+}
+
+function jumpToWeeklyFocus() {
+  $("#weekly-alert").hidden = true;
+  showTab("daily-quests");
+  $("#daily-section").scrollIntoView({ block: "start" });
+}
+
+function renderWeeklyFocus(critical, today) {
+  const summary = $("#weekly-focus-summary");
+  if (!summary || !globalThis.WeeklyFocus) return;
+  const late = WeeklyFocus.slotAt(new Date()) === 22;
+  document.documentElement.toggleAttribute("data-last-hours", late);
+  const days = 7 - new Date(today + "T12:00Z").getUTCDay();
+  const label = days === 1 ? "Último dia da semana" : days === 2 ? "Hoje e amanhã" : days + " dias · hoje a sáb.";
+  const title = critical.length ? (late ? "Últimas horas" : "Sem folga hoje") : "Sem urgências hoje";
+  summary.hidden = !loadedQuests.some(q => q.tipo === "diaria" && !avoids(q));
+  summary.classList.toggle("at-risk", critical.length > 0);
+  summary.innerHTML = `<div><strong>${title}${critical.length ? ' · ' + critical.length : ''}</strong><span>${label}</span></div>`
+    + critical.map(q => `<button type="button" data-focus-id="${escapeHtml(q.id)}">${escapeHtml(q.nome)} ↗</button>`).join("");
+  const alert = $("#weekly-alert");
+  if (!alert.hidden) {
+    if (!critical.length) alert.hidden = true;
+    else $("#weekly-jump span").textContent = critical.map(q => q.nome).join(" · ");
+  }
+}
+
+async function notifyWeekly(title, body, tag) {
+  if (globalThis.Notification?.permission !== "granted") return;
   try {
-    await loadQuests();
-    const urgent = loadedQuests.filter(q => globalThis.WeeklyFocus?.evaluate(q, day)?.state === 'critical');
-    if (!urgent.length) return;
-    const names = urgent.map(q => q.nome).join(', ');
-    const message = slot === 22 ? `Últimas horas: ${names}. Faça hoje para manter a meta semanal.` : `Sem mais folgas: ${names}. Faça hoje para manter a meta semanal.`;
-    const notification = new Notification(slot === 22 ? '🚨 Missão quase perdendo!' : '⚠ Missões precisam de atenção', { body: message, tag: key });
-    notification.onclick = () => { window.focus(); notification.close(); };
-    localStorage.setItem(key, '1');
-  } catch (error) { console.warn('Lembrete semanal indisponível', error); }
+    const notification = new Notification(title, { body, tag });
+    notification.onclick = () => { window.focus(); jumpToWeeklyFocus(); notification.close(); };
+  } catch {
+    // Em navegadores móveis, o construtor Notification pode não estar disponível.
+    await navigator.serviceWorker.register("./weekly-worker.js");
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, { body, tag });
+  }
+}
+
+async function checkWeeklyReminders(fresh = false) {
+  const owner = activeUserId;
+  if (!owner || !globalThis.WeeklyFocus || document.documentElement.hasAttribute("data-starting")) return;
+  const slot = WeeklyFocus.slotAt(new Date());
+  const day = currentManausDayKey();
+  if (!slot || day !== panelDay || (document.hidden && globalThis.Notification?.permission !== "granted")) return;
+  const stamp = day + ":" + slot;
+  const key = "weekly-focus:" + owner;
+  const id = key + ":" + stamp;
+  if (checkingSlot === id || (!fresh && checkedSlot === id)) return;
+  checkingSlot = id;
+  try {
+    if (!fresh) await loadQuests();
+    if (owner !== activeUserId || day !== currentManausDayKey() || slot !== WeeklyFocus.slotAt(new Date())) return;
+    checkedSlot = id;
+    const urgent = loadedQuests.filter(q => WeeklyFocus.evaluate(q, day)?.state === "critical");
+    if (!urgent.length || shownSlots.has(id)) return;
+    try { if (localStorage.getItem(key) === stamp) return; } catch (_) {}
+    const title = slot === 22 ? "Últimas horas · Conclua até meia-noite" : "Sem folga · Priorize hoje";
+    const body = urgent.map(q => q.nome).join(" · ");
+    if (!document.hidden) {
+      $("#weekly-jump strong").textContent = title;
+      $("#weekly-jump span").textContent = body;
+      $("#weekly-alert").hidden = false;
+      clearTimeout(reminderTimer);
+      reminderTimer = setTimeout(() => { $("#weekly-alert").hidden = true; }, slot === 22 ? 30000 : 15000);
+    }
+    shownSlots.add(id);
+    try { localStorage.setItem(key, stamp); } catch (_) {}
+    await notifyWeekly(title, body, key);
+  } catch (error) {
+    if (document.hidden && shownSlots.has(id)) {
+      shownSlots.delete(id);
+      try { if (localStorage.getItem(key) === stamp) localStorage.removeItem(key); } catch (_) {}
+    }
+    console.warn("Lembrete semanal indisponível", error);
+  } finally {
+    if (checkingSlot === id) checkingSlot = null;
+  }
 }
 
 async function refresh() {
@@ -2158,6 +2218,7 @@ async function login(event) {
 async function boot(session) {
   const root = document.documentElement;
   if (activeUserId !== session?.user.id) {
+    if ($("#weekly-alert")) $("#weekly-alert").hidden = true;
     savingSuggestionSetting = false;
     if ($("#reset-settings")) $("#reset-settings").open = false;
     for (const id of ["shop-categories", "gold-history-list", "custom-rewards-list"]) {
@@ -2203,6 +2264,7 @@ async function boot(session) {
     setAppVisible(true);
     root.removeAttribute("data-starting");
     loadShop();
+    checkWeeklyReminders(true);
     checkQuestSuggestion();
   } catch (error) {
     if (activeUserId === userId) {
@@ -2516,19 +2578,25 @@ function bind() {
 
 async function init() {
   bind();
-  const notificationButton = $('#weekly-notifications');
-  if (notificationButton) notificationButton.onclick = async () => {
-    const permission = await Notification.requestPermission();
-    notificationButton.hidden = permission === 'granted';
-    toast(permission === 'granted' ? 'Lembretes ativados enquanto o painel estiver aberto.' : 'Permita notificações nas configurações do navegador para receber lembretes.');
-    if (permission === 'granted') checkWeeklyReminders();
+  $("#weekly-focus-summary").onclick = event => {
+    const id = event.target.closest("[data-focus-id]")?.dataset.focusId;
+    if (id) openQuestDetails(id);
   };
-  setInterval(checkWeeklyReminders, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkWeeklyReminders(); });
+  $("#weekly-dismiss").onclick = () => { $("#weekly-alert").hidden = true; };
+  $("#weekly-jump").onclick = jumpToWeeklyFocus;
+  navigator.serviceWorker?.addEventListener("message", event => {
+    if (event.data === "weekly-focus" && activeUserId) jumpToWeeklyFocus();
+  });
+  $("#weekly-notifications").onclick = async () => {
+    if (Notification.permission === "default") await Notification.requestPermission();
+    updateNotificationButton();
+    toast(Notification.permission === "granted" ? "Lembretes ativos com o RPG aberto." : "Permita notificações nas configurações do navegador.");
+  };
+  setInterval(() => checkWeeklyReminders(), 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWeeklyReminders(); });
   const session = await db.getSession();
   db.onAuthChange((nextSession) => boot(nextSession));
   await boot(session);
-  checkWeeklyReminders();
 }
 
 init().catch((error) => {
